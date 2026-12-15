@@ -34,7 +34,7 @@ node scripts/check.mjs
 1. `build` 任务：检出代码 → 安装 Node 20 → 运行 `scripts/check.mjs` → 打包静态资源
 2. `deploy` 任务：通过 `actions/deploy-pages` 发布到 GitHub Pages
 
-首次运行需要在仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**（工作流中的 `configure-pages` 会尝试自动启用；私有仓库需要所在组织套餐支持 Pages）。
+首次运行需要在仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**（`configure-pages` 会尝试自动启用）。私有仓库需要所在组织套餐支持 Pages；若 Pages 不可用，工作流会跳过发布并在运行摘要中给出提示，校验与打包步骤仍会通过——启用 Pages 后，下一次推送即自动发布。
 
 ## 设计说明
 
