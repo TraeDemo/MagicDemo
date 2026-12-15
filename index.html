@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="no-js">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MagicDemo · 近景魔术与舞台幻术</title>
+  <meta name="description" content="MagicDemo 为剧院、品牌与私人宴会设计四十五分钟不可解释的现场魔术。近景魔术、舞台幻术与品牌定制演出。" />
+  <meta name="theme-color" content="#08070b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="nav" id="nav">
+    <div class="nav__inner">
+      <a class="brand" href="#top" aria-label="MagicDemo 首页">
+        <span class="brand__mark" aria-hidden="true">♠</span>
+        <span class="brand__word">MAGIC<em>DEMO</em></span>
+      </a>
+      <nav class="nav__links" aria-label="主导航">
+        <a href="#shows">演出形式</a>
+        <a href="#trick">试一手</a>
+        <a href="#voices">观众</a>
+        <a href="#faq">问答</a>
+      </nav>
+      <a class="btn btn--small" href="#booking">预约演出</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <canvas class="hero__dust" id="dust" aria-hidden="true"></canvas>
+      <div class="hero__glow" aria-hidden="true"></div>
+
+      <div class="wrap hero__grid">
+        <div class="hero__copy">
+          <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span>近景魔术 · 舞台幻术 · 品牌定制</p>
+          <h1 class="hero__title">让一百个人同时<br />怀疑自己的<em>记忆</em>。</h1>
+          <p class="hero__lede">
+            MagicDemo 为剧院、品牌与私人宴会设计四十五分钟不可解释的现场。
+            没有特效，没有剪辑，只有你眼前这一双手。
+          </p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="#booking">
+              预约演出<span class="btn__arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn--ghost" href="#trick">先试一手</a>
+          </div>
+          <dl class="stats">
+            <div class="stats__item">
+              <dt>已完成演出</dt>
+              <dd>400<span>+</span></dd>
+            </div>
+            <div class="stats__item">
+              <dt>巡演城市</dt>
+              <dd>12</dd>
+            </div>
+            <div class="stats__item">
+              <dt>单场时长</dt>
+              <dd>45<span>min</span></dd>
+            </div>
+            <div class="stats__item">
+              <dt>穿帮次数</dt>
+              <dd>0</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero__stage" aria-hidden="true">
+          <div class="cone"></div>
+          <div class="orbit">
+            <span class="orbit__label">MAGICDEMO · EST. 2016 ·</span>
+          </div>
+          <div class="card3d card3d--back">
+            <span class="card3d__pips"></span>
+          </div>
+          <div class="card3d card3d--front">
+            <div class="card3d__face">
+              <span class="card3d__corner">A<small>♠</small></span>
+              <span class="card3d__pip">♠</span>
+              <span class="card3d__corner card3d__corner--br">A<small>♠</small></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero__scrollhint" aria-hidden="true">
+        <span>向下 · 演出形式</span>
+        <span class="hero__line"></span>
+      </div>
+    </section>
+
+    <!-- 01 演出形式 -->
+    <section class="section" id="shows">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <p class="sec-label"><span>01</span> 演出形式</p>
+          <div class="sec-head__row">
+            <h2>三种距离，<br />三种怀疑的密度。</h2>
+            <p class="sec-note">
+              距离越近，越难解释。你可以选择坐在观众里，也可以选择站在灯下。
+            </p>
+          </div>
+        </header>
+
+        <ul class="shows">
+          <li class="show reveal">
+            <span class="show__suit" aria-hidden="true">♠</span>
+            <div class="show__head">
+              <h3>近景魔术</h3>
+              <p class="show__sub">一臂之遥</p>
+            </div>
+            <p class="show__desc">
+              客厅、酒会、私人晚宴。观众围坐，牌、硬币与借来的戒指在指尖过手。
+              没有人离你超过两米，也没有人看得懂发生了什么。
+            </p>
+            <ul class="chips">
+              <li>10–60 人</li>
+              <li>45 分钟</li>
+              <li>一张桌子</li>
+            </ul>
+          </li>
+
+          <li class="show reveal">
+            <span class="show__suit" aria-hidden="true">♥</span>
+            <div class="show__head">
+              <h3>舞台幻术</h3>
+              <p class="show__sub">灯光之下</p>
+            </div>
+            <p class="show__desc">
+              剧院与宴会厅。物体穿越、集体读心与大幅视觉错位，配乐与灯光同步，
+              最后一幕通常会让前排站起来。
+            </p>
+            <ul class="chips">
+              <li>200–800 席</li>
+              <li>90 分钟</li>
+              <li>技术彩排</li>
+            </ul>
+          </li>
+
+          <li class="show reveal">
+            <span class="show__suit" aria-hidden="true">♦</span>
+            <div class="show__head">
+              <h3>品牌定制</h3>
+              <p class="show__sub">为你的叙事</p>
+            </div>
+            <p class="show__desc">
+              新品发布、客户答谢、门店快闪。把产品变成道具，把卖点变成效果——
+              第二天被讨论的，往往是那只箱子。
+            </p>
+            <ul class="chips">
+              <li>按需定制</li>
+              <li>全案策划</li>
+              <li>保密协议</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 02 试一手 -->
+    <section class="section section--trick" id="trick">
+      <div class="wrap">
+        <header class="sec-head sec-head--center reveal">
+          <p class="sec-label"><span>02</span> 试一手</p>
+          <h2>现在，轮到你的眼睛。</h2>
+          <p class="sec-note">七张牌，你选一张。我不会看。</p>
+        </header>
+
+        <div class="trick reveal">
+          <div class="deck" id="deck" role="group" aria-label="七张摊开的扑克牌"></div>
+
+          <p class="trick__say" id="trickSay">随便挑一张，记住它，然后用手指点一下。</p>
+
+          <div class="trick__actions">
+            <button class="btn btn--primary" id="trickNext" type="button" disabled>我记住了</button>
+            <button class="btn btn--ghost" id="trickReset" type="button" hidden>再试一次</button>
+          </div>
+          <p class="trick__hint" id="trickHint" hidden>想知道怎么做到的？现场看一次更快。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 观众 -->
+    <section class="section" id="voices">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <p class="sec-label"><span>03</span> 观众</p>
+          <div class="sec-head__row">
+            <h2>演出结束之后，<br />讨论才刚刚开始。</h2>
+            <p class="sec-note">以下留言来自演出结束一周内的回信，已获授权。</p>
+          </div>
+        </header>
+
+        <div class="voices">
+          <figure class="voice voice--wide reveal">
+            <span class="voice__mark" aria-hidden="true">“</span>
+            <blockquote>
+              晚宴结束后，有三位客人坚持认为我把戒指真的弄碎了。
+              他们到现在还在讨论那个玻璃杯。
+            </blockquote>
+            <figcaption>陈女士 · 私人晚宴主人，上海</figcaption>
+          </figure>
+          <figure class="voice reveal">
+            <span class="voice__mark" aria-hidden="true">“</span>
+            <blockquote>
+              发布会那天，我们让新品从一只空箱子里出现。
+              第二天媒体通稿写的全是那只箱子。
+            </blockquote>
+            <figcaption>李昂 · 品牌市场负责人</figcaption>
+          </figure>
+          <figure class="voice reveal">
+            <span class="voice__mark" aria-hidden="true">“</span>
+            <blockquote>
+              他请我上台，从我手里抽走了那张牌。
+              我盯着自己的手看了整整两分钟。
+            </blockquote>
+            <figcaption>周可 · 观众，北京</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 常见问题 -->
+    <section class="section" id="faq">
+      <div class="wrap faq-wrap">
+        <header class="sec-head reveal">
+          <p class="sec-label"><span>04</span> 问答</p>
+          <h2>在你发消息之前。</h2>
+        </header>
+
+        <div class="faq reveal">
+          <details>
+            <summary>需要多大的场地？</summary>
+            <p>近景只需要一张一米见方的桌子，观众可以围坐三层；舞台需要 4×3 米表演区与基础面光，我们会提前一天进场彩排。</p>
+          </details>
+          <details>
+            <summary>适合带小孩的场合吗？</summary>
+            <p>适合。家庭场次会把惊悚段落换成可参与的互动，孩子通常是最先发现线索的那批观众。</p>
+          </details>
+          <details>
+            <summary>可以全程英文演出吗？</summary>
+            <p>可以。中英双语演出已有四十余场，海外场次全程英文，台词会按现场观众调整。</p>
+          </details>
+          <details>
+            <summary>怎么收费？</summary>
+            <p>近景按场次计价，舞台与品牌定制按方案报价。留下城市与档期后，24 小时内会收到一页报价单，不含模糊项。</p>
+          </details>
+          <details>
+            <summary>能保密吗？</summary>
+            <p>品牌项目默认签署保密协议，演出前不公开任何效果细节，现场也不安排机位拍摄。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 预约 -->
+    <section class="section section--booking" id="booking">
+      <div class="wrap booking">
+        <div class="booking__intro reveal">
+          <p class="sec-label"><span>05</span> 预约</p>
+          <h2>先说说<br />你的场合。</h2>
+          <p class="sec-note">
+            档期以先确认者为准。留下信息，我们会在 24 小时内回信，
+            附上可选的节目单与报价。
+          </p>
+          <p class="booking__mail">
+            也可以直接写信：<a href="mailto:stage@magicdemo.show">stage@magicdemo.show</a>
+          </p>
+        </div>
+
+        <form class="form reveal" id="bookingForm" novalidate>
+          <div class="field">
+            <label for="name">怎么称呼你</label>
+            <input id="name" name="name" type="text" autocomplete="name" placeholder="姓名或称呼" required />
+          </div>
+          <div class="field">
+            <label for="contact">联系方式</label>
+            <input id="contact" name="contact" type="text" autocomplete="email" placeholder="邮箱或微信" required />
+          </div>
+          <div class="field field--half">
+            <label for="city">城市</label>
+            <input id="city" name="city" type="text" autocomplete="address-level2" placeholder="例如 杭州" required />
+          </div>
+          <div class="field field--half">
+            <label for="date">期望日期</label>
+            <input id="date" name="date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="type">场合类型</label>
+            <select id="type" name="type">
+              <option>私人宴会</option>
+              <option>品牌活动</option>
+              <option>剧院演出</option>
+              <option>其他</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="note">再说两句 <span class="field__opt">选填</span></label>
+            <textarea id="note" name="note" rows="3" placeholder="人数、场地、预算区间，或任何你担心的事"></textarea>
+          </div>
+
+          <button class="btn btn--primary btn--block" type="submit">预约演出</button>
+          <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <p class="footer__brand"><span aria-hidden="true">♠</span> MAGICDEMO</p>
+      <p class="footer__note">近景魔术 · 舞台幻术 · 品牌定制 · 2016 年至今</p>
+      <p class="footer__legal">© 2026 MagicDemo. 保留所有权利。</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>
