@@ -14,6 +14,10 @@
     <Compile Remove="publish/**/*.cs" />
     <None Remove="publish/**/*" />
     <Content Remove="publish/**/*" />
+    <!-- 本地发布目录（release.sh 输出）不得参与编译 -->
+    <Compile Remove="dist/**/*.cs" />
+    <None Remove="dist/**/*" />
+    <Content Remove="dist/**/*" />
   </ItemGroup>
 
   <Target Name="CreateSpaRouteEntries" AfterTargets="Publish">
