@@ -1,0 +1,582 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<v:BaseView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+			xmlns:xct="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+			xmlns:local="clr-namespace:Magic"
+			xmlns:v="clr-namespace:Magic.Views"
+			xmlns:vm="clr-namespace:Magic.ViewModels"
+			xmlns:cnv="clr-namespace:Magic.Converters"
+			xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+			xmlns:core="clr-namespace:Magic.Core;assembly=Magic.Core"
+			xmlns:remote="clr-namespace:Magic.Remote.Core;assembly=Magic.Remote"
+			x:DataType="vm:SettingViewModel"
+			x:Class="Magic.Views.SettingPage"
+			BackgroundColor="{StaticResource BackgroundColor}">
+	<ContentPage.Resources>
+		<cnv:HasFlagConverter x:Key="HasFlagConverter" />
+		<cnv:EnumLabelConverter x:Key="EnumLabelConverter" />
+		<cnv:ChangeTypeConverter x:Key="ChangeTypeConverter" />
+		<xct:IntToBoolConverter x:Key="IntToBoolConverter" />
+		<xct:VariableMultiValueConverter x:Key="InvertedMultiValueConverter"
+										 ConditionType="None" />
+		<xct:VariableMultiValueConverter x:Key="AllTrueMultiValueConverter"
+										 ConditionType="All" />
+		<xct:VariableMultiValueConverter x:Key="AnyTrueMultiValueConverter"
+										 ConditionType="Any" />
+		<Style TargetType="Label">
+			<Setter Property="FontSize"
+					Value="24" />
+			<Setter Property="Padding"
+					Value="0,0,36,0" />
+			<Setter Property="VerticalTextAlignment"
+					Value="Center" />
+		</Style>
+		<Style TargetType="RadioButton">
+			<Setter Property="FontSize"
+					Value="24" />
+			<Setter Property="BackgroundColor"
+					Value="Transparent" />
+			<Setter Property="VerticalOptions"
+					Value="Center" />
+		</Style>
+		<Style TargetType="Button"
+			   BasedOn="{StaticResource TitleButton}">
+			<Setter Property="FontSize"
+					Value="16" />
+			<Setter Property="Padding"
+					Value="8,0" />
+			<Setter Property="CornerRadius"
+					Value="8" />
+			<Setter Property="BackgroundColor"
+					Value="{StaticResource BackgroundColor_Light}" />
+		</Style>
+	</ContentPage.Resources>
+
+	<Shell.TitleView>
+		<Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+			  ColumnSpacing="12">
+			<Grid.Resources>
+				<Style TargetType="Button"
+					   BasedOn="{StaticResource TitleButton}" />
+			</Grid.Resources>
+			<Button Command="{Binding FlyoutCommand}"
+					Style="{StaticResource TitleHeaderStyle}" />
+
+			<Button Grid.Column="1"
+					Text="{StaticResource DownloadTemplate}"
+					Command="{Binding DownloadTemplateCommand}" />
+			<Button Grid.Column="2"
+					Text="{StaticResource ExportSetting}"
+					Command="{Binding ExportSettingCommand}" />
+			<Button Grid.Column="3"
+					Text="{StaticResource WiFiSetting}"
+					Command="{Binding ShowWiFiCommand}" />
+			<Button Grid.Column="4"
+					Text="{StaticResource Timezone}"
+					Command="{Binding TimezoneCommand}" />
+			<Button Grid.Column="5"
+					Text="{StaticResource RemoteDesktop}"
+					Command="{Binding ShowRemoteAppCommand}" />
+			<Button Grid.Column="6"
+					Text="{StaticResource ClearDisk}"
+					Command="{Binding ClearDiskCommand}" />
+			<Button Grid.Column="7"
+					Text="{StaticResource Upgrade}"
+					Command="{Binding InstallCommand}" />
+			<Button Grid.Column="8"
+					Text="{StaticResource Feedback}"
+					Command="{Binding FeedbackCommand}" />
+		</Grid>
+	</Shell.TitleView>
+
+	<Grid ColumnDefinitions="*,Auto">
+		<ScrollView>
+			<VerticalStackLayout Spacing="12"
+								 Padding="12,16"
+								 VerticalOptions="Center">
+				<VerticalStackLayout.Resources>
+					<Style TargetType="HorizontalStackLayout">
+						<Setter Property="Spacing"
+								Value="5" />
+					</Style>
+				</VerticalStackLayout.Resources>
+				<!--数据存储-->
+				<HorizontalStackLayout>
+					<Label Text="{StaticResource DataStorage}" />
+					<CheckBox IsChecked="{Binding Setting.IsSaveOK}"
+							  VerticalOptions="Center" />
+					<Label Text="{StaticResource SaveOK}"
+						   FontSize="24" />
+					<CheckBox IsChecked="{Binding Setting.IsSaveNG}"
+							  VerticalOptions="Center" />
+					<Label Text="{StaticResource SaveNG}"
+						   FontSize="24" />
+					<!--<CheckBox IsChecked="{Binding Setting.CheckDataExists}"
+							  VerticalOptions="Center">
+						<CheckBox.IsVisible>
+							<MultiBinding Converter="{StaticResource AllTrueMultiValueConverter}">
+								<Binding Path="Coding"
+										 Mode="OneWay"
+										 Converter="{StaticResource RadioConverter}"
+										 ConverterParameter="{x:Static local:Coding.Input}" />
+								<Binding Path="DataFormat"
+										 Mode="OneWay"
+										 Converter="{StaticResource RadioConverter}"
+										 ConverterParameter="{x:Static local:DataFormat.Database}" />
+							</MultiBinding>
+						</CheckBox.IsVisible>
+					</CheckBox>
+					<Label Text="{StaticResource CheckDuplicateCode}"
+						   FontSize="24">
+						<Label.IsVisible>
+							<MultiBinding Converter="{StaticResource AllTrueMultiValueConverter}">
+								<Binding Path="Coding"
+										 Mode="OneWay"
+										 Converter="{StaticResource RadioConverter}"
+										 ConverterParameter="{x:Static local:Coding.Input}" />
+								<Binding Path="DataFormat"
+										 Mode="OneWay"
+										 Converter="{StaticResource RadioConverter}"
+										 ConverterParameter="{x:Static local:DataFormat.Database}" />
+							</MultiBinding>
+						</Label.IsVisible>
+					</Label>-->
+				</HorizontalStackLayout>
+				<!--不合格处理-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="NGHandle"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.NGHandle}">
+					<Label Text="{StaticResource NGHandle}" />
+					<RadioButton Content="{StaticResource Ignore}"
+								 Value="{x:Static local:NGHandle.Ignore}" />
+					<RadioButton Content="{StaticResource Stop}"
+								 Value="{x:Static local:NGHandle.Stop}" />
+					<!--<RadioButton Content="{StaticResource Ask}"
+								 Value="{x:Static local:NGHandle.Ask}" />-->
+				</HorizontalStackLayout>
+				<!--编码方式-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="Coding"
+									   RadioButtonGroup.SelectedValue="{Binding Coding}">
+					<Label Text="{StaticResource Coding}" />
+					<RadioButton Content="{StaticResource Auto}"
+								 Value="{x:Static local:Coding.Auto}" />
+					<RadioButton Content="{StaticResource ScanBarcode}"
+								 Value="{x:Static local:Coding.Barcode}" />
+					<!--<RadioButton Content="{StaticResource ManuallyInput}"
+								 Value="{x:Static local:Coding.Manually}" />-->
+				</HorizontalStackLayout>
+				<!--关联程序-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="DocRelate"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.Match.IsByCode}"
+									   IsVisible="{Binding Coding,Mode=OneWay,Converter={StaticResource RadioConverter},ConverterParameter={x:Static local:Coding.Input},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,0,0"
+						   Text="-" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.Match.Enable}" />
+					<Label Padding="0,0,0,0"
+						   Text="{StaticResource DocRelate}" />
+					<Label Padding="5,0,0,0"
+						   FontSize="18"
+						   Text="{StaticResource RelateBegin}" />
+					<Entry FontSize="18"
+						   WidthRequest="48"
+						   Keyboard="Numeric"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.Match.Begin}" />
+					<Label Padding="5,0,0,0"
+						   FontSize="18"
+						   Text="{StaticResource RelateLength}" />
+					<Entry FontSize="18"
+						   WidthRequest="48"
+						   Keyboard="Numeric"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.Match.Length}" />
+					<RadioButton Content="{StaticResource RelateByName}"
+								 Value="{StaticResource False}" />
+					<RadioButton Content="{StaticResource RelateByCode}"
+								 Value="{StaticResource True}" />
+				</HorizontalStackLayout>
+				<!--数据格式-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="DataFormat"
+									   RadioButtonGroup.SelectedValue="{Binding DataFormat}">
+					<Label Text="{StaticResource DataFormat}" />
+					<RadioButton Content="CSV"
+								 Value="{x:Static local:DataFormat.CSV}" />
+					<RadioButton Content="SQLite"
+								 Value="{x:Static local:DataFormat.SQLite}" />
+					<!--<RadioButton Content="SQL Server"
+								 Value="{x:Static local:DataFormat.SQLServer}" />-->
+					<RadioButton Content="MySQL"
+								 Value="{x:Static local:DataFormat.MySQL}" />
+					<RadioButton Content="Web Service"
+								 Value="{x:Static local:DataFormat.REST_API}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding DataFormat,Mode=OneWay,Converter={StaticResource RadioConverter},ConverterParameter={x:Static local:DataFormat.RemoteSQL},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource ServerIP}" />
+					<Entry WidthRequest="120"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.SvrPara.IP}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Username}" />
+					<Entry WidthRequest="120"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.SvrPara.User}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Password}" />
+					<Entry WidthRequest="100"
+						   IsPassword="True"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.SvrPara.Password}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding DataFormat,Mode=OneWay,Converter={StaticResource RadioConverter},ConverterParameter={x:Static local:DataFormat.RemoteSQL},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource DatabaseName}" />
+					<Entry WidthRequest="160"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.SvrPara.Database}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource TableName}" />
+					<Entry WidthRequest="160"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.SvrPara.Table}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding DataFormat,Mode=OneWay,Converter={StaticResource RadioConverter},ConverterParameter={x:Static local:DataFormat.REST_API},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="24"
+						   Text="Uri" />
+					<Entry WidthRequest="500"
+						   VerticalOptions="Center"
+						   Text="{Binding Setting.RestPara.Uri}" />
+				</HorizontalStackLayout>
+				<!--启动方式-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="StartMode"
+									   RadioButtonGroup.SelectedValue="{Binding StartMode}">
+					<Label Text="{StaticResource StartMode}" />
+					<RadioButton Content="{StaticResource FrontPanel}"
+								 Value="{x:Static local:StartMode.Panel}" />
+					<RadioButton Content="PLC"
+								 Value="{x:Static local:StartMode.PLC}" />
+					<RadioButton Content="{StaticResource Barcode}"
+								 Value="{x:Static local:StartMode.Barcode}" />
+					<RadioButton Content="{StaticResource Remote}"
+								 Value="{x:Static local:StartMode.Remote}" />
+					<RadioButton Content="{StaticResource Interface}"
+								 IsVisible="{Binding IsSuperUser,TargetNullValue=False,FallbackValue=False}"
+								 Value="{x:Static local:StartMode.Interface}" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.StartLock}" />
+					<Label Padding="0"
+						   Text="{StaticResource StartLock}"
+						   FontSize="24" />
+				</HorizontalStackLayout>
+				<!--远程控制-->
+				<HorizontalStackLayout IsVisible="{Binding StartMode,Mode=OneWay,Converter={StaticResource RadioConverter},ConverterParameter={x:Static local:StartMode.Remote},TargetNullValue=False,FallbackValue=False}">
+					<Label TextColor="Red"
+						   Text="{StaticResource RemoteCtrl}" />
+					<HorizontalStackLayout RadioButtonGroup.GroupName="RemoteCtrl"
+										   RadioButtonGroup.SelectedValue="{Binding RemoteIndex}"
+										   BindableLayout.ItemsSource="{Binding Mode=OneTime,Source={x:Static vm:RemoteService.ModulePairs},x:DataType=sys:Array}">
+						<BindableLayout.ItemTemplate>
+							<DataTemplate x:DataType="core:IntegerPair">
+								<RadioButton Content="{Binding Label}"
+											 Value="{Binding Value}" />
+							</DataTemplate>
+						</BindableLayout.ItemTemplate>
+					</HorizontalStackLayout>
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding RemoteIndex,Mode=OneWay,Converter={StaticResource IntToBoolConverter},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.RemoteCtrlPara.ShowRemotePage}" />
+					<Label Text="{StaticResource ShowRemotePage}"
+						   FontSize="18" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.RemoteCtrlPara.ActivelyUpload}" />
+					<Label Text="{StaticResource ActivelyUpload}"
+						   FontSize="18" />
+					<Label Padding="12,0,0,0"
+						   FontSize="18"
+						   Text="{StaticResource BarcodeNum}" />
+					<Entry FontSize="18"
+						   Keyboard="Numeric"
+						   WidthRequest="100"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.RemoteCtrlPara.BarcodeNum}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding RemotePhysical,Mode=OneWay,Converter={StaticResource HasFlagConverter},ConverterParameter={x:Static remote:PhysicalType.UART},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource SerialPort}" />
+					<Picker WidthRequest="180"
+							VerticalOptions="Center"
+							ItemsSource="{Binding PortNames,Mode=OneTime}"
+							SelectedItem="{Binding Setting.RemoteCtrlPara.RemotePort}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Baudrate}" />
+					<Picker WidthRequest="120"
+							ItemsSource="{Binding BaudrateList,x:DataType=local:ConstLocator,Mode=OneTime,Source={StaticResource ConstLocator}}"
+							SelectedItem="{Binding Setting.RemoteCtrlPara.RemoteBaudrate}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource DeviceAddress}" />
+					<Entry FontSize="18"
+						   Keyboard="Numeric"
+						   WidthRequest="100"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.RemoteCtrlPara.Address}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding RemotePhysical,Mode=OneWay,Converter={StaticResource HasFlagConverter},ConverterParameter={x:Static remote:PhysicalType.WebLocal},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource IPaddress}" />
+					<Picker WidthRequest="180"
+							VerticalOptions="Center"
+							ItemsSource="{Binding NetworkInterfaces,Mode=OneTime}"
+							SelectedItem="{Binding Setting.RemoteCtrlPara.LocalAddrForCtrl}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Port}" />
+					<Entry FontSize="18"
+						   Keyboard="Numeric"
+						   WidthRequest="100"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.RemoteCtrlPara.LocalPortForCtrl}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource DeviceAddress}" />
+					<Entry FontSize="18"
+						   Keyboard="Numeric"
+						   WidthRequest="100"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.RemoteCtrlPara.Address}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding RemotePhysical,Mode=OneWay,Converter={StaticResource HasFlagConverter},ConverterParameter={x:Static remote:PhysicalType.WebRemote},TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource RemoteIPaddress}" />
+					<Entry FontSize="18"
+						   Keyboard="Telephone"
+						   WidthRequest="180"
+						   Text="{Binding Setting.RemoteCtrlPara.RemoteAddrForCtrl}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Port}" />
+					<Entry FontSize="18"
+						   Keyboard="Numeric"
+						   WidthRequest="100"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.RemoteCtrlPara.RemotePortForCtrl}" />
+					<Label Padding="0"
+						   FontSize="18"
+						   Text="{StaticResource Gateway}" />
+					<Entry FontSize="18"
+						   Keyboard="Telephone"
+						   WidthRequest="180"
+						   Text="{Binding Setting.RemoteCtrlPara.Gateway}" />
+				</HorizontalStackLayout>
+				<!--过程控制-->
+				<HorizontalStackLayout>
+					<Label Text="{StaticResource ProcessControl}" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.SkipStartPage}" />
+					<Label Padding="0"
+						   Text="{StaticResource SkipStartPage}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.CapOptim}" />
+					<Label Padding="0"
+						   Text="{StaticResource CapOptim}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.GFISwitch}" />
+					<Label Padding="0"
+						   Text="{StaticResource GFISwitch}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.PLCOutput}" />
+					<Label Padding="0"
+						   Text="{StaticResource PLCOutput}"
+						   FontSize="24" />
+					<!--<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.Printer}" />
+					<Label Padding="0"
+						   Text="{StaticResource Printer}"
+						   FontSize="24" />-->
+				</HorizontalStackLayout>
+				<HorizontalStackLayout IsVisible="{Binding IsSuperUser,TargetNullValue=False,FallbackValue=False}">
+					<Label Padding="32,0,32,0"
+						   Text="-" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.AutoSelectItem}" />
+					<Label Padding="0"
+						   Text="{StaticResource AutoSelectItem}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.AutoSaveDoc}" />
+					<Label Padding="0"
+						   Text="{StaticResource AutoSaveDoc}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.AlignReport}" />
+					<Label Padding="0"
+						   Text="{StaticResource AlignReport}"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.PIDMode}" />
+					<Label Padding="0"
+						   Text="{StaticResource PIDMode}"
+						   FontSize="24" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout RadioButtonGroup.GroupName="VoltageRange"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.VoltageRange}"
+									   IsVisible="{Binding IsAutoRunVisible,TargetNullValue=False,FallbackValue=False}">
+					<Label Text="{StaticResource VoltageRange}" />
+					<RadioButton Content="{StaticResource V_5000}"
+								 Value="{x:Static local:VoltageRange.V_5000}" />
+					<RadioButton Content="{StaticResource V_8000}"
+								 Value="{x:Static local:VoltageRange.V_8000}" />
+					<RadioButton Content="{StaticResource V_10000}"
+								 Value="{x:Static local:VoltageRange.V_10000}" />
+					<RadioButton Content="{StaticResource V_15000}"
+								 Value="{x:Static local:VoltageRange.V_15000}" />
+					<RadioButton Content="{StaticResource V_20000}"
+								 Value="{x:Static local:VoltageRange.V_20000}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout RadioButtonGroup.GroupName="ACWCurrentRange"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.ACWCurrentRange}"
+									   IsVisible="{Binding IsAutoRunVisible,TargetNullValue=False,FallbackValue=False}">
+					<Label Text="{StaticResource ACWCurrentRange}" />
+					<RadioButton Content="{StaticResource ACW_40}"
+								 Value="{x:Static local:ACWCurrentRange.ACW_40}" />
+					<RadioButton Content="{StaticResource ACW_100}"
+								 Value="{x:Static local:ACWCurrentRange.ACW_100}" />
+					<RadioButton Content="{StaticResource ACW_200}"
+								 Value="{x:Static local:ACWCurrentRange.ACW_200}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout RadioButtonGroup.GroupName="GBCurrentRange"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.GBCurrentRange}"
+									   IsVisible="{Binding IsAutoRunVisible,TargetNullValue=False,FallbackValue=False}">
+					<Label Text="{StaticResource GBCurrentRange}" />
+					<RadioButton Content="{StaticResource GB_40}"
+								 Value="{x:Static local:GBCurrentRange.GB_40}" />
+					<RadioButton Content="{StaticResource GB_64}"
+								 Value="{x:Static local:GBCurrentRange.GB_64}" />
+					<RadioButton Content="{StaticResource GB_100}"
+								 Value="{x:Static local:GBCurrentRange.GB_100}" />
+				</HorizontalStackLayout>
+				<HorizontalStackLayout RadioButtonGroup.GroupName="ExternalPowerSupply"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.ExternalPowerSupply}">
+					<Label Text="{StaticResource ExternalPowerSupply}" />
+					<RadioButton Content="{StaticResource None}"
+								 Value="{x:Static local:ExternalPowerSupply.None}" />
+					<RadioButton Content="{StaticResource Internal}"
+								 Value="{x:Static local:ExternalPowerSupply.Internal}" />
+					<RadioButton Content="{StaticResource Transformer}"
+								 Value="{x:Static local:ExternalPowerSupply.Transformer}" />
+					<RadioButton Content="{StaticResource AN97}"
+								 Value="{x:Static local:ExternalPowerSupply.AN97}" />
+					<RadioButton Content="{StaticResource AC60}"
+								 Value="{x:Static local:ExternalPowerSupply.AC60}" />
+					<RadioButton Content="{StaticResource AC11}"
+								 Value="{x:Static local:ExternalPowerSupply.AC11}" />
+				</HorizontalStackLayout>
+				<!--连续启动-->
+				<HorizontalStackLayout RadioButtonGroup.GroupName="AutoRun"
+									   RadioButtonGroup.SelectedValue="{Binding Setting.AutoRunMode}">
+					<Label Text="{StaticResource AutoRun}" />
+					<RadioButton Content="{StaticResource Close}"
+								 Value="{x:Static local:AutoRunMode.None}" />
+					<RadioButton Content="{StaticResource Enable}"
+								 Value="{x:Static local:AutoRunMode.Enable}"
+								 IsVisible="{Binding IsAutoRunVisible,TargetNullValue=False,FallbackValue=False}" />
+				</HorizontalStackLayout>
+				<!--屏幕截图-->
+				<!--<HorizontalStackLayout>
+					<Label Text="{StaticResource Screenshot}" />
+					<Label Padding="0"
+						   FontSize="24"
+						   Text="{StaticResource StorageType}" />
+					<Picker FontSize="24"
+							WidthRequest="120"
+							VerticalOptions="Center"
+							ItemsSource="{Binding StorageLabels,x:DataType=local:ConstLocator,Mode=OneTime,Source={StaticResource ConstLocator}}"
+							SelectedIndex="{Binding Setting.Screenshot.Storage,Converter={StaticResource ChangeTypeConverter}}" />
+					<Label Padding="0"
+						   FontSize="24"
+						   Text="{StaticResource Delay}" />
+					<Entry FontSize="24"
+						   WidthRequest="80"
+						   Keyboard="Numeric"
+						   HorizontalTextAlignment="Center"
+						   Text="{Binding Setting.Screenshot.Delay}" />
+					<Label Padding="0"
+						   Text="s"
+						   FontSize="24" />
+					<CheckBox VerticalOptions="Center"
+							  IsChecked="{Binding Setting.Screenshot.AutoName}" />
+					<Label Text="{StaticResource AutoName}"
+						   FontSize="24" />
+				</HorizontalStackLayout>-->
+				<!--界面配置-->
+				<HorizontalStackLayout IsVisible="{Binding IsAutoRunVisible,TargetNullValue=False,FallbackValue=False}">
+					<Label TextColor="Red"
+						   Text="{StaticResource UIOpt}" />
+					<Label Padding="0"
+						   FontSize="24"
+						   Text="{StaticResource Lingo}" />
+					<Picker WidthRequest="120"
+							VerticalOptions="Center"
+							ItemsSource="{Binding LingoLabels,x:DataType=local:ConstLocator,Mode=OneTime,Source={StaticResource ConstLocator}}"
+							SelectedIndex="{Binding Setting.Lingo,Converter={StaticResource ChangeTypeConverter}}" />
+				</HorizontalStackLayout>
+				<!--音量-->
+				<HorizontalStackLayout>
+					<Label Text="{StaticResource Volume}" />
+					<Slider Value="{Binding Setting.Volume}"
+							DragCompletedCommand="{Binding VolumeCommand}"
+							WidthRequest="600" />
+				</HorizontalStackLayout>
+			</VerticalStackLayout>
+		</ScrollView>
+
+		<!--侧边按钮区-->
+		<VerticalStackLayout Grid.Column="1"
+							 Margin="12"
+							 Spacing="16"
+							 IsVisible="{Binding IsSuperUser,TargetNullValue=False,FallbackValue=False}">
+			<Button Text="{StaticResource UploadTemplate}"
+					Command="{Binding UploadTemplateCommand}" />
+			<Button Text="{StaticResource ImportTemplate}"
+					Command="{Binding ImportTemplateCommand}" />
+			<Button Text="{StaticResource UploadSetting}"
+					Command="{Binding UploadSettingCommand}" />
+			<Button Text="{StaticResource ImportSetting}"
+					Command="{Binding ImportSettingCommand}" />
+			<Button Text="{StaticResource FactoryReset}"
+					Command="{Binding ResetCommand}" />
+			<Button Text="{StaticResource OSsetting}"
+					Command="{Binding ShowSettingCommand}" />
+			<Button Text="{StaticResource TestInfo}"
+					Command="{Binding EditInfoCommand}" />
+		</VerticalStackLayout>
+	</Grid>
+</v:BaseView>

@@ -1,0 +1,195 @@
+@page "/compile"
+@layout MainLayout
+@inject ScriptLibrary Library
+@inject VirtualFileSystem Vfs
+@inject DemoStateService State
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>动态编译 · Magic 部署</PageTitle>
+
+<div class="compile-page">
+    <header class="compile-toolbar">
+        <div class="compile-title">
+            <h1>动态编译</h1>
+            @if (!string.IsNullOrWhiteSpace(orderNo))
+            {
+                <span title="当前评审单号">@orderNo@(string.IsNullOrWhiteSpace(orderVersion) ? "" : " · " + orderVersion)</span>
+            }
+        </div>
+        <div class="compile-tools">
+            <button class="compile-template-button" @onclick="ReloadTemplate">重新载入</button>
+            <button class="compile-template-button" @onclick="RestoreOriginal" disabled="@restoring">恢复原始样例</button>
+            <div class="compile-tabs" role="tablist" aria-label="信号代码模板">
+                @foreach (var tab in tabs)
+                {
+                    <button role="tab" aria-selected="@(activeTab == tab.Key)" class="@(activeTab == tab.Key ? "active" : "")" @onclick="() => SelectTab(tab.Key)">@tab.Label</button>
+                }
+            </div>
+            <span class="compile-tool-separator"></span>
+            <button class="compile-submit" @onclick="SubmitChanges" disabled="@saving"><AppIcon Name="check" />@(saving ? "提交中…" : "提交更改")</button>
+            <button class="compile-return" @onclick="ReturnToOrders"><AppIcon Name="template" />返回列表</button>
+            <button class="compile-close" @onclick="ReturnToOrders" aria-label="关闭动态编译">×</button>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <div class="compile-status @(statusError ? "error" : "success")" role="status">@statusMessage<button @onclick="() => statusMessage = null">×</button></div>
+    }
+
+    <main class="compile-editor-shell">
+        @if (loading)
+        {
+            <div class="compile-loading"><span class="spinner"></span>正在读取代码模板…</div>
+        }
+        else
+        {
+            <div class="compile-line-numbers" aria-hidden="true">
+                @for (var i = 1; i <= lineCount; i++)
+                {
+                    <span>@i</span>
+                }
+            </div>
+            <textarea class="compile-code-area" spellcheck="false" autocapitalize="off" autocomplete="off" @bind="source" @bind:event="oninput" aria-label="动态编译 C# 代码"></textarea>
+            <div class="compile-minimap" aria-hidden="true"><pre>@source</pre></div>
+        }
+    </main>
+    <footer class="compile-footer">
+        <span>@currentFile@(hasOverride ? " · VFS 覆盖" : " · 原始样例")</span>
+        <span>@lineCount 行</span>
+        <span>C# · 仅保存与重新载入，不执行服务端动态编译</span>
+        <a href="scripts">打开 Roslyn 脚本调试器 →</a>
+    </footer>
+</div>
+
+@code {
+    private static readonly CompileTab[] tabs =
+    [
+        new("normal", "常规", "SetSignal.常规.cs"),
+        new("independent", "独立开关量", "SetSignal.独立开关量.cs"),
+        new("four-station", "四工位独立启动", "SetSignal.四工位独立信号.cs")
+    ];
+    private string activeTab = "four-station";
+    private string source = "";
+    private string originalSource = "";
+    private string currentFile = "";
+    private string currentRelativeFile = "";
+    private string orderNo = "";
+    private string orderVersion = "";
+    private bool loading = true;
+    private bool saving;
+    private bool restoring;
+    private bool hasOverride;
+    private string? statusMessage;
+    private bool statusError;
+    private int lineCount => source.Replace("\r\n", "\n").Split('\n').Length;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        orderNo = query.Get("order") ?? "";
+        orderVersion = query.Get("version") ?? "";
+        Navigation.LocationChanged += OnLocationChanged;
+        await LoadTemplate(activeTab);
+    }
+
+    private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(e.Location).Query);
+        orderNo = query.Get("order") ?? "";
+        orderVersion = query.Get("version") ?? "";
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SelectTab(string key)
+    {
+        if (activeTab == key) return;
+        activeTab = key;
+        statusMessage = null;
+        await LoadTemplate(key);
+    }
+
+    private async Task ReloadTemplate() => await LoadTemplate(activeTab);
+
+    private async Task LoadTemplate(string key)
+    {
+        var tab = tabs.First(x => x.Key == key);
+        loading = true;
+        try
+        {
+            currentRelativeFile = tab.FileName;
+            currentFile = ScriptLibrary.OverrideRoot + tab.FileName;
+            hasOverride = Library.HasSourceOverride(currentRelativeFile);
+            source = await Library.GetSourceAsync(currentRelativeFile);
+            originalSource = source;
+        }
+        catch (Exception ex)
+        {
+            statusError = true;
+            statusMessage = "代码模板读取失败：" + ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SubmitChanges()
+    {
+        saving = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                statusError = true;
+                statusMessage = "代码为空，未保存；如需还原请使用“恢复原始样例”。";
+                return;
+            }
+            Vfs.WriteIfChanged(currentFile, source);
+            // Read back through the same override path used by script execution and source viewing.
+            var readBack = await Library.GetSourceAsync(currentRelativeFile);
+            if (!string.Equals(readBack, source.Replace("\r\n", "\n"), StringComparison.Ordinal))
+                throw new InvalidOperationException("VFS 读回内容与提交内容不一致。");
+            source = readBack;
+            originalSource = source;
+            hasOverride = true;
+            statusError = false;
+            var orderContext = string.IsNullOrWhiteSpace(orderNo) ? "未绑定订单" : $"{orderNo} / {orderVersion}";
+            statusMessage = $"{orderContext}：代码已写入 {currentFile} 并读回验证，重新载入及脚本执行将使用此覆盖版本。仅保存源码，不执行服务端动态编译。";
+            State.Notice = statusMessage;
+            State.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            statusError = true;
+            statusMessage = "保存失败：" + ex.Message;
+        }
+        finally { saving = false; }
+    }
+
+    private async Task RestoreOriginal()
+    {
+        restoring = true;
+        try
+        {
+            Vfs.Delete(currentFile);
+            await LoadTemplate(activeTab);
+            statusError = false;
+            statusMessage = $"已删除 {currentFile} 的浏览器覆盖并恢复原始样例。";
+        }
+        catch (Exception ex)
+        {
+            statusError = true;
+            statusMessage = "恢复原始样例失败：" + ex.Message;
+        }
+        finally { restoring = false; }
+    }
+
+    private void ReturnToOrders() => Navigation.NavigateTo("orders");
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private sealed record CompileTab(string Key, string Label, string FileName);
+}

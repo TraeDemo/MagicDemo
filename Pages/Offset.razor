@@ -1,0 +1,154 @@
+@page "/offset"
+@inject DemoStateService State
+@inject DeviceSimulationService Devices
+@implements IDisposable
+
+<PageHeader Eyebrow="SYSTEM CALIBRATION" Title="系统校准" Description="按测试项执行偏移补偿；此演示仅生成内存校准值，不写入仪器或真实寄存器。">
+    <Actions>
+        <StatusPill Text="@(running ? "补偿测试中" : "就绪")" Tone="@(running ? "blue" : "neutral")" />
+        <button class="button danger-outline" @onclick="Stop" disabled="@(!running)">停止</button>
+        <button class="button primary" @onclick="Start" disabled="@(running || selected is null)"><AppIcon Name="play" />开始校准</button>
+    </Actions>
+</PageHeader>
+
+<section class="panel offset-panel">
+    <div class="offset-head"><span>测试项</span><span>设定值 / 标准源</span><span>测量结果 / 补偿值</span></div>
+    <div class="offset-list">
+        @foreach (var item in State.Items)
+        {
+            <button class="offset-row @(selected == item ? "selected" : "")" @onclick="() => selected = item">
+                <span class="offset-item"><i>@item.Id.ToString("00")</i><strong>@item.Name</strong><small>@item.Code</small></span>
+                <span class="offset-setting">@item.Setting</span>
+                <span class="offset-result"><strong>@(results.GetValueOrDefault(item)?.Measured ?? "—")</strong><small>@(results.GetValueOrDefault(item)?.Offset is { } offset ? $"补偿 {offset:+0.000;-0.000;0.000}" : "尚未校准")</small></span>
+            </button>
+        }
+    </div>
+</section>
+
+@if (selected is not null)
+{
+    <section class="offset-detail-grid">
+        <div class="panel offset-control">
+            <div class="panel-heading"><div><span class="section-kicker">REFERENCE VALUE</span><h2>@selected.Name · 标准源</h2></div></div>
+            <div class="form-grid">
+                <label class="field"><span>标准值</span><input type="number" @bind="referenceValue" /></label>
+                <label class="field"><span>单位</span><input value="@selected.Unit" readonly /></label>
+                <label class="field"><span>稳定等待 (s)</span><input type="number" @bind="settleSeconds" /></label>
+                <label class="field"><span>采样次数</span><input type="number" @bind="samples" min="1" max="20" /></label>
+            </div>
+            <div class="button-row"><button class="button secondary" @onclick="Measure" disabled="@running">单次采样</button><button class="button primary" @onclick="Apply" disabled="@(results.GetValueOrDefault(selected) is null)">保存补偿值</button></div>
+            @if (!string.IsNullOrWhiteSpace(message)) { <p class="offset-message">@message</p> }
+        </div>
+        <div class="panel offset-history">
+            <div class="panel-heading"><div><span class="section-kicker">CALIBRATION LOG</span><h2>采样记录</h2></div></div>
+            @foreach (var log in logs.TakeLast(12).Reverse()) { <div class="calibration-log-row"><time>@log.Time.ToString("HH:mm:ss")</time><span>@log.Message</span></div> }
+            @if (logs.Count == 0) { <div class="empty-inline">选择测试项并执行采样，记录将显示在这里。</div> }
+        </div>
+    </section>
+}
+
+@code {
+    private TestDocumentItem? selected;
+    private bool running;
+    private double referenceValue = 100;
+    private double settleSeconds = 1;
+    private int samples = 5;
+    private string? message;
+    private CancellationTokenSource? runCts;
+    private bool disposed;
+    private readonly Dictionary<TestDocumentItem, CalibrationResult> results = [];
+    private readonly List<CalibrationLog> logs = [];
+
+    protected override void OnInitialized()
+    {
+        selected = State.Items.FirstOrDefault();
+        Devices.Changed += OnChanged;
+    }
+    private void OnChanged(object? sender, DeviceChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private async Task Start()
+    {
+        // running 在第一个 await 前同步置位，防止双击或事件重入启动多个采样循环。
+        if (running || selected is null) return;
+        var item = selected;
+        var reference = double.IsFinite(referenceValue) ? referenceValue : 100;
+        var sampleCount = Math.Clamp(samples, 1, 20);
+        var settle = double.IsFinite(settleSeconds) ? Math.Clamp(settleSeconds, 0, 60) : 1;
+        var delay = TimeSpan.FromSeconds(settle);
+        var cts = new CancellationTokenSource();
+        runCts = cts;
+        running = true;
+        message = null;
+        try
+        {
+            for (var i = 0; i < sampleCount; i++)
+            {
+                if (delay > TimeSpan.Zero) await Task.Delay(delay, cts.Token);
+                else await Task.Yield();
+                cts.Token.ThrowIfCancellationRequested();
+                var measured = reference * (1 + Random.Shared.Next(-8, 9) / 1000.0);
+                Record(item, reference, measured);
+            }
+            message = $"{item.Name} 校准采样完成，请确认后保存补偿值。";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            if (!disposed) message = "已停止后续采样。";
+        }
+        catch (Exception ex)
+        {
+            if (!disposed) message = $"校准采样中断：{ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(runCts, cts))
+            {
+                runCts = null;
+                running = false;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void Measure()
+    {
+        if (selected is null || running) return;
+        var reference = double.IsFinite(referenceValue) ? referenceValue : 100;
+        Record(selected, reference, reference * (1 + Random.Shared.Next(-6, 7) / 1000.0));
+    }
+
+    private void Record(TestDocumentItem item, double reference, double measured)
+    {
+        var offset = reference - measured;
+        results[item] = new CalibrationResult(measured.ToString("0.000"), offset);
+        logs.Add(new CalibrationLog(DateTime.Now, $"{item.Name}: 标准 {reference:0.000}, 测量 {measured:0.000}, 差值 {offset:+0.000;-0.000}"));
+        if (!disposed) StateHasChanged();
+    }
+
+    private void Apply()
+    {
+        if (selected is null || !results.TryGetValue(selected, out var result)) return;
+        message = $"已保存 {selected.Name} 的演示补偿值 {result.Offset:+0.000;-0.000;0.000}；真实设备写入未执行。";
+        logs.Add(new CalibrationLog(DateTime.Now, message));
+    }
+
+    private void Stop()
+    {
+        if (!running) return;
+        message = "正在停止采样…";
+        runCts?.Cancel();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Devices.Changed -= OnChanged;
+        runCts?.Cancel();
+        // 延迟到采样循环 finally 释放，避免 Cancel 与 Dispose 并发。
+        runCts = null;
+    }
+
+    private sealed record CalibrationResult(string Measured, double Offset);
+    private sealed record CalibrationLog(DateTime Time, string Message);
+}

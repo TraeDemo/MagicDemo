@@ -1,0 +1,13 @@
+[
+  "magicSetting/Sys/Setting.json",
+  "Magic/Directory.Build.props",
+  "Magic/Resources/Language/En-GB.xaml",
+  "Magic/Resources/Language/Ja-Jp.xaml",
+  "Magic/Resources/Language/Zh-Hans.xaml",
+  "Magic/Resources/Language/Zh-Hant.xaml",
+  "Magic/ViewModels/RemoteService.cs",
+  "Magic/ViewModels/SettingViewModel.cs",
+  "Magic/Views/LoginPage.xaml",
+  "Magic/Views/SettingPage.xaml",
+  "magicSetting/Doc/__Demo__.json"
+]

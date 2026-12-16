@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Magic.Demo — 基于 Magic.Admin 的电气安全测试平台静态演示，包含订单批处理、虚拟仪表、桌面测试与浏览器内 C# 脚本编译。" />
+    <meta name="theme-color" content="#111c30" />
+    <title>Magic.Demo · 电气安全测试平台</title>
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/deploy.css" />
+    <link rel="icon" type="image/svg+xml" href="images/favicon.svg" />
+    <link href="Magic.Demo.styles.css" rel="stylesheet" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot-screen">
+            <div class="boot-brand"><span>M</span><strong>MagicTest</strong></div>
+            <div class="boot-title">正在启动演示环境</div>
+            <div class="boot-subtitle">加载虚拟设备、配置文件与测试工作台…</div>
+            <div class="boot-progress"><span></span></div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        演示环境遇到未处理错误。
+        <a href=".">重新加载</a>
+        <span class="dismiss">×</span>
+    </div>
+    <script src="js/crypto-polyfill.js"></script>
+    <script src="js/app.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

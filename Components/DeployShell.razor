@@ -1,0 +1,100 @@
+@inject NavigationManager Navigation
+@inject DemoStateService State
+@inject UserService Users
+
+<div class="deploy-window @(IsActive("remote") ? "remote-mode" : "") @(IsActive("compile") ? "compile-mode" : "")">
+    <div class="deploy-titlebar">
+        <button class="deploy-menu-button" @onclick="() => menuOpen = true" aria-label="打开导航"><AppIcon Name="menu" /></button>
+        <span class="deploy-window-title">Magic 部署</span>
+        <div class="deploy-window-actions">
+            <button @onclick="GoBack" title="返回" aria-label="返回"><AppIcon Name="chevron" class="back" /></button>
+            <button @onclick="GoForward" title="前进" aria-label="前进"><AppIcon Name="chevron" /></button>
+            <button @onclick="Refresh" title="刷新" aria-label="刷新"><AppIcon Name="refresh" /></button>
+        </div>
+    </div>
+    <header class="deploy-servicebar">
+        <a class="deploy-brand" href="orders">
+            <span class="deploy-logo">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M39 10c-3-5-10-5-15-2-6 3-10 9-9 15 1 5 5 8 10 8 7 0 13-6 13-13 0-3-1-5-3-7-4-4-11-1-13 4-2 4 0 8 4 8 3 0 5-2 5-5" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/><circle cx="29" cy="18" r="2.3" fill="#fff"/></svg>
+            </span>
+            <strong>Deploy Server <span>v1.1.0.12</span></strong>
+        </a>
+        <div class="deploy-service-right">
+            <a href="tasks" class="deploy-task-link @(IsActive("tasks") ? "active" : "")">任务表</a>
+            <button class="deploy-user" @onclick="() => userMenu = !userMenu" aria-label="用户菜单">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="24" cy="16" r="8"/><path d="M8 42c1-10 7-15 16-15s15 5 16 15"/></svg>
+            </button>
+            @if (userMenu)
+            {
+                <div class="deploy-user-popover">
+                    <strong>@Users.Current.Name</strong>
+                    <small>@(Users.IsSuperUser ? "超级用户" : "当前用户")</small>
+                    <a href="users">用户与权限</a>
+                    <a href="desktop">进入测试工作台</a>
+                </div>
+            }
+        </div>
+    </header>
+
+    <div class="deploy-body">
+        @ChildContent
+    </div>
+
+    @if (menuOpen)
+    {
+        <div class="deploy-drawer-layer">
+            <div class="deploy-drawer-scrim" @onclick="() => menuOpen = false"></div>
+            <aside class="deploy-nav-drawer">
+                <div class="deploy-drawer-title"><h1>Magic 部署</h1><button @onclick="() => menuOpen = false"><AppIcon Name="close" /></button></div>
+                <button class="deploy-register" @onclick="() => ShowRegister = true"><span>🔑</span>注册</button>
+                <nav>
+                    <a href="orders" class="@(IsActive("orders") || IsActive("") ? "active" : "")" @onclick="CloseMenu">Home</a>
+                    <a href="remote" class="@(IsActive("remote") ? "active" : "")" @onclick="CloseMenu">远程桌面</a>
+                    <a href="orders" @onclick="CloseMenu">订单配置</a>
+                    <a href="tasks" class="@(IsActive("tasks") ? "active" : "")" @onclick="CloseMenu">任务表</a>
+                    <div class="deploy-nav-separator"></div>
+                    <a href="desktop" @onclick="CloseMenu">产品测试</a>
+                    <a href="templates" @onclick="CloseMenu">测试项模板</a>
+                    <a href="scripts" @onclick="CloseMenu">脚本调试</a>
+                    <a href="settings" @onclick="CloseMenu">系统设置</a>
+                </nav>
+                <div class="deploy-drawer-foot">Deploy Server v1.1.0.12<br />演示环境 · 本地模拟</div>
+            </aside>
+        </div>
+    }
+</div>
+
+@if (ShowRegister)
+{
+    <div class="modal-layer">
+        <div class="modal-backdrop" @onclick="() => ShowRegister = false"></div>
+        <section class="register-dialog">
+            <div class="register-head"><h2>软件注册</h2><button class="icon-button" @onclick="() => ShowRegister = false"><AppIcon Name="close" /></button></div>
+            <div class="register-body">
+                <div class="register-key">🔑</div>
+                <h3>Magic 部署 · 演示版</h3>
+                <p>当前演示环境无需注册。所有订单、配置与任务数据仅保存在当前浏览器中。</p>
+                <label class="field"><span>注册码</span><input placeholder="演示环境不校验注册码" disabled /></label>
+            </div>
+            <div class="register-foot"><button class="button primary" @onclick="() => ShowRegister = false">知道了</button></div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private bool menuOpen;
+    private bool userMenu;
+    private bool ShowRegister;
+
+    protected override void OnInitialized() => Users.Initialize();
+    private bool IsActive(string path)
+    {
+        var current = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/');
+        return current == path || (path == "orders" && current == "");
+    }
+    private void CloseMenu() => menuOpen = false;
+    private void GoBack() => Navigation.NavigateTo(Navigation.Uri);
+    private void GoForward() { }
+    private void Refresh() => Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+}

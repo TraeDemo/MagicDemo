@@ -1,0 +1,12 @@
+@if (Step is null)
+{
+    <span class="result-badge">待运行</span>
+}
+else
+{
+    <span class="result-badge @(Step.IsCompleted ? Step.IsPassed ? "ok" : "ng" : Step.IsActive ? "testing" : "")">@Step.ResultText()</span>
+}
+
+@code {
+    [Parameter] public TestStepSnapshot? Step { get; set; }
+}

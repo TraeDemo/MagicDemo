@@ -1,0 +1,62 @@
+[
+  {
+    "Name": "输入信号",
+    "Readme": "多工位启停定制",
+    "Path": "Magic\\Models\\Devices\\M4010.GetSignal.cs",
+    "TemplateList": [
+      "Script\\GetSignal.常规.cs",
+      "Script\\GetSignal.四工位独立启动.cs"
+    ]
+  },
+  {
+    "Name": "输出信号",
+    "Readme": "开关量和蜂鸣器定制",
+    "Path": "Magic\\Models\\Devices\\M4010.SetSignal.cs",
+    "TemplateList": [
+      "Script\\SetSignal.常规.cs",
+      "Script\\SetSignal.独立开关量.cs",
+      "Script\\SetSignal.四工位独立信号.cs",
+      "Script\\SetSignal.蜂鸣器.cs"
+    ]
+  },
+  {
+    "Name": "主题风格",
+    "Readme": "产品测试界面的显示风格",
+    "Path": "Magic\\Views\\DesktopPage.xaml",
+    "TemplateList": [
+      "Script\\DesktopPage.多行视图.xaml",
+      "Script\\DesktopPage.列表视图.xaml",
+      "Script\\DesktopPage.网格视图.xaml"
+    ]
+  },
+  {
+    "Name": "简体中文",
+    "Readme": "翻译",
+    "Path": "Magic\\Resources\\Language\\Zh-Hans.xaml"
+  },
+  {
+    "Name": "繁體中文",
+    "Readme": "翻译",
+    "Path": "Magic\\Resources\\Language\\Zh-Hant.xaml"
+  },
+  {
+    "Name": "English",
+    "Readme": "翻译",
+    "Path": "Magic\\Resources\\Language\\En-GB.xaml"
+  },
+  {
+    "Name": "平衡度",
+    "Readme": "自定义平衡度",
+    "Path": "Magic\\GlobalConfig.Balance.cs"
+  },
+  {
+    "Name": "SQLServer",
+    "Readme": "自定义SQLServer数据格式",
+    "Path": "Magic\\GlobalConfig.SQLServer.cs"
+  },
+  {
+    "Name": "WebService",
+    "Readme": "自定义WebService数据格式",
+    "Path": "Magic\\GlobalConfig.WebService.cs"
+  }
+]

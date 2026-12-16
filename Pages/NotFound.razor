@@ -1,0 +1,15 @@
+@page "/not-found"
+@layout MainLayout
+
+<PageHeader Eyebrow="PAGE NOT FOUND" Title="页面不存在" Description="当前地址没有对应的功能页面，或该演示路由尚未发布。">
+    <Actions><a href="desktop" class="button primary">返回产品测试</a><a href="orders" class="button secondary">前往订单配置</a></Actions>
+</PageHeader>
+
+<section class="panel">
+    <div class="empty-state">
+        <AppIcon Name="search" />
+        <strong>没有找到请求的页面</strong>
+        <span>请从左侧导航选择功能；订单、任务、远程控制和动态编译已使用统一工作台外壳。</span>
+        <a href="tasks" class="button secondary small">打开任务表</a>
+    </div>
+</section>

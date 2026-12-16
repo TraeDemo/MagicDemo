@@ -1,0 +1,271 @@
+@page "/templates"
+@inject TemplateLibraryService Library
+@inject DemoConfigService Config
+@implements IDisposable
+
+<PageHeader Eyebrow="TEST ITEM PROTOTYPES" Title="模板管理" Description="测试项模板库 · 多选后可复制、移动或删除；右侧原型用于新增测试项。数据对应 .magicSetting/Sys/Template.json。">
+    <Actions>
+        <button class="button secondary" @onclick="ImportTemplates"><AppIcon Name="upload" />导入</button>
+        <button class="button secondary" @onclick="ExportTemplates" disabled="@(selected.Count == 0)"><AppIcon Name="download" />导出</button>
+        <a class="button primary" href="desktop"><AppIcon Name="desktop" />产品测试</a>
+    </Actions>
+</PageHeader>
+
+@if (editing is null)
+{
+    <section class="template-manager panel">
+        <div class="template-toolbar">
+            <div class="template-toolbar-group">
+                <button class="button small secondary" disabled="@(LastSelected is null)" @onclick="EditSelected"><AppIcon Name="edit" />编辑</button>
+                <button class="button small secondary" disabled="@(LastSelected is null)" @onclick="() => Move(true)"><AppIcon Name="chevron" />上移</button>
+                <button class="button small secondary" disabled="@(LastSelected is null)" @onclick="() => Move(false)"><AppIcon Name="chevron" />下移</button>
+                <button class="button small secondary" disabled="@(selected.Count == 0)" @onclick="Copy"><AppIcon Name="copy" />复制</button>
+                <button class="button small danger-outline" disabled="@(selected.Count == 0)" @onclick="RequestDelete"><AppIcon Name="close" />删除</button>
+            </div>
+            <div class="template-selection-info"><strong>@selected.Count</strong> / @Library.Items.Count 项已选择<span>单击行选择，编辑取最后选中项</span></div>
+        </div>
+
+        <div class="template-manager-grid">
+            <div class="template-table-scroll">
+                <table class="template-table">
+                    <thead>
+                        <tr>
+                            <th class="check-col" @onclick:stopPropagation="true"><input type="checkbox" checked="@AllSelected" @onchange="ToggleAll" aria-label="全选模板" /></th>
+                            <th>ID</th><th>原型</th><th>名称</th><th>启用</th><th>可见</th><th>补偿</th><th>报告</th><th>时间戳</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Library.Items)
+                        {
+                            <tr class="@(selected.Contains(item) ? "selected" : "")" @onclick="() => SelectRow(item)">
+                                <td class="check-col" @onclick:stopPropagation="true"><input type="checkbox" checked="@selected.Contains(item)" @onchange="() => Toggle(item)" aria-label="选择 @item.Key" /></td>
+                                <td class="template-id">@item.ID</td>
+                                <td><span class="template-key">@item.Key</span></td>
+                                <td class="template-name"><strong>@item.Name</strong><small>@item.TypeDiscriminator</small></td>
+                                <td @onclick:stopPropagation="true"><input type="checkbox" class="maui-switch" checked="@item.IsVisible" @onchange="e => SetFlag(item, 2, e.Value)" aria-label="启用 @item.Key" /></td>
+                                <td @onclick:stopPropagation="true"><input type="checkbox" class="maui-switch" checked="@item.IsHighlight" @onchange="e => SetFlag(item, 1, e.Value)" aria-label="可见 @item.Key" /></td>
+                                <td @onclick:stopPropagation="true"><input type="checkbox" class="maui-switch" checked="@item.IsOffset" @onchange="e => SetFlag(item, 4, e.Value)" aria-label="补偿 @item.Key" /></td>
+                                <td @onclick:stopPropagation="true"><input type="checkbox" class="maui-switch" checked="@item.IsReport" @onchange="e => SetFlag(item, 16, e.Value)" aria-label="报告 @item.Key" /></td>
+                                <td class="template-time">@item.TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (Library.Items.Count == 0)
+                {
+                    <div class="empty-state"><AppIcon Name="template" /><strong>模板库为空</strong><span>点击右侧原型按钮新增测试项模板。</span></div>
+                }
+            </div>
+
+            <aside class="prototype-panel">
+                <div class="prototype-head"><span class="section-kicker">PROTOTYPE</span><h2>测试项原型</h2><p>点击添加到选中项之后</p></div>
+                <div class="prototype-list">
+                    @foreach (var prototype in TemplateLibraryService.Prototypes)
+                    {
+                        <button class="prototype-button" @onclick="() => Add(prototype)">
+                            <span class="prototype-code">@prototype.Key</span>
+                            <strong>@prototype.Name</strong>
+                            <AppIcon Name="chevron" />
+                        </button>
+                    }
+                </div>
+                <div class="prototype-note">新增副本会生成新的时间戳，并写入当前 VFS 模板库。</div>
+            </aside>
+        </div>
+        <div class="template-statusbar"><span><i class="status-led on"></i>模板已同步到 VFS</span><span>TestMode 位掩码：Normal / Sample / Offset / Debug / Report / Register</span></div>
+    </section>
+}
+else
+{
+    <section class="parameter-editor">
+        <div class="parameter-editor-head">
+            <button class="button secondary small" @onclick="CloseEditor"><AppIcon Name="chevron" />返回模板列表</button>
+            <div><span class="section-kicker">TEMPLATE PARAMETERS</span><h2>@editing.Name <code>@editing.Key</code></h2></div>
+            <div class="parameter-editor-actions"><StatusPill Text="@($"{editing.Parameters.Count} 个参数")" Tone="blue" /><button class="button primary small" @onclick="CloseEditor">完成</button></div>
+        </div>
+        <div class="parameter-table-scroll">
+            <table class="parameter-table">
+                <thead><tr><th>名称</th><th>Key</th><th>可见</th><th>测试</th><th>补偿</th><th>报告</th><th>寄存器</th><th>只读</th><th>小数位</th><th>格式</th><th>最小值</th><th>最大值</th><th>值 / 选项</th><th>单位</th></tr></thead>
+                <tbody>
+                    @foreach (var p in editing.Parameters)
+                    {
+                        <tr class="@(p.IsResult ? "result-row" : "set-row")">
+                            <td class="param-name">@p.Name</td><td class="param-key">@p.Key</td>
+                            <td><input type="checkbox" class="maui-switch" checked="@p.IsVisible" @onchange="e => UpdateFlag(p, 2, e.Value)" /></td>
+                            <td><input type="checkbox" class="maui-switch" checked="@p.IsHighlight" @onchange="e => UpdateFlag(p, 1, e.Value)" /></td>
+                            <td><input type="checkbox" class="maui-switch" checked="@p.IsOffset" @onchange="e => UpdateFlag(p, 4, e.Value)" /></td>
+                            <td><input type="checkbox" class="maui-switch" checked="@p.IsReport" @onchange="e => UpdateFlag(p, 16, e.Value)" /></td>
+                            <td><input type="checkbox" class="maui-switch" checked="@p.IsRegister" @onchange="e => UpdateFlag(p, 32, e.Value)" /></td>
+                            <td>@if (p.IsSet) { <input type="checkbox" class="maui-switch" checked="@p.Readonly" @onchange="e => { p.Readonly = e.Value is true; SaveParameter(p); }" /> }</td>
+                            <td><input class="cell-input number" type="number" @bind="p.Scale" @bind:after="() => SaveParameter(p)" /></td>
+                            <td><select class="cell-select" @bind="p.Format" @bind:after="() => SaveParameter(p)"><option value="0">小数 F</option><option value="1">指数 E</option><option value="2">通用 G</option><option value="3">动态单位</option></select></td>
+                            <td><input class="cell-input number" type="number" @bind="p.Min" @bind:after="() => SaveParameter(p)" /></td>
+                            <td><input class="cell-input number" type="number" @bind="p.Max" @bind:after="() => SaveParameter(p)" /></td>
+                            <td>
+                                @if (p.Options.Count > 0)
+                                {
+                                    <select class="cell-select" @bind="p.Index" @bind:after="() => SaveParameter(p)">@for (var i = 0; i < p.Options.Count; i++) { var index = i; <option value="@index">@p.Options[index]</option> }</select>
+                                }
+                                else if (p.BoolValue is not null)
+                                {
+                                    <input type="checkbox" class="maui-switch" checked="@p.BoolValue" @onchange="e => { p.BoolValue = e.Value is true; SaveParameter(p); }" />
+                                }
+                                else
+                                {
+                                    <input class="cell-input number" @bind="p.ValueText" @bind:after="() => SaveParameter(p)" />
+                                }
+                            </td>
+                            <td class="param-unit">@p.Unit</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="parameter-footnote"><AppIcon Name="info" />结果项与设置项按原始 JSON 字段类型区分；修改即时写入模板库。曲线参数以浅绿色名称显示，结果项以浅蓝色显示。</div>
+    </section>
+}
+
+@if (showDeleteConfirm)
+{
+    <div class="modal-layer">
+        <div class="modal-backdrop" @onclick="() => showDeleteConfirm = false"></div>
+        <section class="confirm-dialog" role="dialog" aria-modal="true">
+            <span class="confirm-icon danger"><AppIcon Name="close" /></span>
+            <h2>删除选中的模板？</h2>
+            <p>将从当前模板库删除 <strong>@selected.Count</strong> 个测试项。此操作会同步写入 VFS，可通过导入备份恢复。</p>
+            <div class="confirm-actions"><button class="button secondary" @onclick="() => showDeleteConfirm = false">取消</button><button class="button danger" @onclick="DeleteConfirmed">确认删除</button></div>
+        </section>
+    </div>
+}
+
+<InputFile OnChange="ImportFile" accept=".json" class="hidden-file-input" @ref="fileInput" />
+
+@code {
+    private readonly List<TestTemplate> selected = [];
+    private TestTemplate? LastSelected { get; set; }
+    private TestTemplate? editing;
+    private bool showDeleteConfirm;
+    private InputFile? fileInput;
+    private string? notice;
+
+    private bool AllSelected => Library.Items.Count > 0 && selected.Count == Library.Items.Count;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Library.InitializeAsync();
+        Library.Changed += OnLibraryChanged;
+    }
+
+    private void OnLibraryChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void SelectRow(TestTemplate item)
+    {
+        if (!selected.Remove(item)) selected.Add(item);
+        LastSelected = item;
+    }
+
+    private void Toggle(TestTemplate item)
+    {
+        if (selected.Contains(item)) selected.Remove(item);
+        else selected.Add(item);
+        LastSelected = item;
+    }
+
+    private void ToggleAll(ChangeEventArgs e)
+    {
+        selected.Clear();
+        if (e.Value is true) selected.AddRange(Library.Items);
+        LastSelected = selected.LastOrDefault();
+    }
+
+    private void SetFlag(TestTemplate item, int bit, object? value)
+    {
+        var enabled = value is true;
+        if (bit == 2) item.IsVisible = enabled;
+        if (bit == 1) item.IsHighlight = enabled;
+        if (bit == 4) item.IsOffset = enabled;
+        if (bit == 16) item.IsReport = enabled;
+        Library.Save();
+    }
+
+    private void EditSelected()
+    {
+        if (LastSelected is not null) editing = LastSelected;
+    }
+
+    private void CloseEditor()
+    {
+        editing = null;
+        Library.Save();
+    }
+
+    private void SaveParameter(TemplateParameter p)
+    {
+        if (editing is not null) Library.UpdateParameter(editing, p);
+    }
+
+    private void UpdateFlag(TemplateParameter p, int bit, object? value)
+    {
+        var enabled = value is true;
+        if (bit == 2) p.IsVisible = enabled;
+        if (bit == 1) p.IsHighlight = enabled;
+        if (bit == 4) p.IsOffset = enabled;
+        if (bit == 16) p.IsReport = enabled;
+        if (bit == 32) p.IsRegister = enabled;
+        SaveParameter(p);
+    }
+
+    private void Move(bool up)
+    {
+        if (LastSelected is null) return;
+        Library.Move(LastSelected, up);
+        LastSelected = Library.Items.FirstOrDefault(x => x.Key == LastSelected.Key && x.TimeStamp == LastSelected.TimeStamp);
+    }
+
+    private void Copy()
+    {
+        foreach (var item in selected.ToList())
+        {
+            var clone = Library.Duplicate(item);
+            LastSelected = clone;
+        }
+    }
+
+    private void Add(PrototypeDefinition prototype)
+    {
+        var added = Library.AddPrototype(prototype.Key, LastSelected?.ID);
+        selected.Clear();
+        selected.Add(added);
+        LastSelected = added;
+    }
+
+    private void RequestDelete() => showDeleteConfirm = true;
+
+    private void DeleteConfirmed()
+    {
+        Library.Remove(selected);
+        selected.Clear();
+        LastSelected = null;
+        showDeleteConfirm = false;
+    }
+
+    private async Task ExportTemplates()
+    {
+        var json = Library.Export(selected);
+        await JSInterop.DownloadTextAsync($"Templates_{DateTime.Now:yyyyMMdd_HHmmss}.json", json);
+    }
+
+    private async Task ImportTemplates()
+    {
+        if (fileInput?.Element is { } element) await JSInterop.ClickFileInputAsync(element);
+    }
+
+    private async Task ImportFile(InputFileChangeEventArgs e)
+    {
+        using var reader = new StreamReader(e.File.OpenReadStream(4 * 1024 * 1024));
+        var json = await reader.ReadToEndAsync();
+        await Library.ImportAsync(json);
+    }
+
+    public void Dispose() => Library.Changed -= OnLibraryChanged;
+}

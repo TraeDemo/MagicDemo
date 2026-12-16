@@ -1,0 +1,69 @@
+@page "/reports"
+@inject DemoStateService State
+@inject DeviceSimulationService Devices
+@inject DemoConfigService Config
+@implements IDisposable
+
+<PageHeader Eyebrow="TEST RECORDS" Title="测试报告" Description="汇总模拟运行产生的测试记录，支持按产品编码、评审单号和结论筛选。">
+    <Actions><button class="button secondary" @onclick="ExportCsv" disabled="@(!Filtered.Any())"><AppIcon Name="download" />导出 CSV</button><button class="button primary" @onclick='() => Navigation.NavigateTo("desktop")'><AppIcon Name="play" />前往测试</button></Actions>
+</PageHeader>
+
+<div class="desktop-metrics">
+    <MetricCard Label="记录总数" Value="@Filtered.Count.ToString()" Foot="当前筛选范围" />
+    <MetricCard Label="OK" Value="@Filtered.Count(x => x.Result == "OK").ToString()" Tone="success" Foot="合格测试步" />
+    <MetricCard Label="NG" Value="@Filtered.Count(x => x.Result == "NG").ToString()" Tone="danger" Foot="不合格测试步" />
+    <MetricCard Label="设备累计合格率" Value="@Devices.Dec3000.Snapshot.Statistics.PassRate.ToString("0.#")" Suffix="%" Tone="blue" Foot="设备运行统计" />
+</div>
+
+<section class="panel">
+    <div class="panel-toolbar">
+        <div class="search-box"><AppIcon Name="search" /><input @bind="search" @bind:event="oninput" placeholder="搜索产品编码、评审单号或项目" /></div>
+        <div class="filter-chips">@foreach (var item in new[] { "全部", "OK", "NG" }) { <button class="chip @(resultFilter == item ? "selected" : "")" @onclick='() => resultFilter = item'>@item</button> }</div>
+        <button class="button tiny ghost" @onclick="ClearRecords">@(confirmClear ? "确认清空报告（保留设备统计）" : "清空记录")</button>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead><tr><th>时间</th><th>产品编码</th><th>订单 / 评审单</th><th>测试项目</th><th>主读数</th><th>次读数</th><th>耗时</th><th>结论</th></tr></thead>
+            <tbody>
+                @foreach (var record in Filtered)
+                {
+                    <tr><td>@record.Time.ToLocalTime().ToString("MM-dd HH:mm:ss")</td><td><code>@record.ProductCode</code></td><td>@record.OrderNo</td><td><strong>@record.Item</strong></td><td>@record.MainValue</td><td>@record.SubValue</td><td>@record.Duration.ToString("0.0") s</td><td><StatusPill Text="@record.Result" Tone="@(record.Result == "OK" ? "success" : "danger")" /></td></tr>
+                }
+                @if (Filtered.Count == 0)
+                {
+                    <tr><td colspan="8"><div class="empty-state"><AppIcon Name="report" /><strong>暂无测试记录</strong><span>在产品测试页启动模拟测试，完成后记录会显示在这里。</span><a href="desktop" class="button primary small">开始测试</a></div></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [Inject] NavigationManager Navigation { get; set; } = default!;
+    private string search = "";
+    private string resultFilter = "全部";
+    private bool confirmClear;
+    private List<TestRecord> Filtered => State.Records.Where(x => (resultFilter == "全部" || x.Result == resultFilter) && (string.IsNullOrWhiteSpace(search) || new[] { x.ProductCode, x.OrderNo, x.Item, x.Id }.Any(v => v.Contains(search, StringComparison.OrdinalIgnoreCase)))).ToList();
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+    private void ClearRecords()
+    {
+        if (!confirmClear)
+        {
+            confirmClear = true;
+            return;
+        }
+        State.ClearRecords();
+        confirmClear = false;
+    }
+
+    private async Task ExportCsv()
+    {
+        var lines = new List<string> { "Time,ProductCode,OrderNo,Item,Result,MainValue,SubValue,Duration" };
+        lines.AddRange(Filtered.Select(x => string.Join(',', new[] { x.Time.ToString("O"), x.ProductCode, x.OrderNo, x.Item, x.Result, x.MainValue, x.SubValue, x.Duration.ToString("0.0") }.Select(EscapeCsv))));
+        await JSInterop.DownloadTextAsync($"MagicReports_{DateTime.Now:yyyyMMdd_HHmmss}.csv", "\uFEFF" + string.Join("\n", lines));
+    }
+    private static string EscapeCsv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+    public void Dispose() => State.Changed -= OnChanged;
+}

@@ -1,0 +1,172 @@
+@page "/devices"
+@inject DeviceSimulationService DeviceSim
+@inject DemoStateService State
+@implements IDisposable
+
+<PageHeader Eyebrow="VIRTUAL INSTRUMENTS" Title="仪表状态" Description="DEC3000 与 M4010 内存设备 · 5A A5 帧协议 · 参数实时影响应答和测试数据">
+    <Actions>
+        <button class="button secondary" @onclick="SelfCheckAll"><AppIcon Name="refresh" />全部自检</button>
+        <button class="button secondary" @onclick='() => DeviceSim.SetAllOnline(!DeviceSim.AllOnline)'>@(DeviceSim.AllOnline ? "断开全部" : "连接全部")</button>
+        <button class="button primary" @onclick='() => SendIdentify(SelectedDevice)'><AppIcon Name="device" />发送识别帧</button>
+    </Actions>
+</PageHeader>
+
+<div class="device-overview-grid">
+    @foreach (var device in DeviceSim.Devices)
+    {
+        var snap = device.GetSnapshot();
+        <button class="device-card @(selectedId == device.Id ? "selected" : "")" @onclick='() => selectedId = device.Id'>
+            <span class="device-card-icon"><AppIcon Name="device" /></span>
+            <span class="device-card-main"><strong>@device.Name</strong><small>@device.Model · @device.Version</small><span class="device-protocol">5A A5 · @device.Baudrate bps</span></span>
+            <span class="device-card-state"><StatusPill Text="@(snap.Online ? "在线" : "离线")" Tone="@(snap.Online ? "success" : "danger")" /><small>@SelfCheckText(snap)</small></span>
+        </button>
+    }
+    <div class="protocol-summary">
+        <span class="section-kicker">FRAME FORMAT</span>
+        <code>5A A5 | LEN | CMD | ADDR (2) | DATA</code>
+        <p>无 CRC。识别 <b>F0E0</b>，版本 <b>F080</b>，启停 <b>0FEE / 0F01</b>，参数 <b>5A18 / 5A1A</b>。</p>
+    </div>
+</div>
+
+<div class="device-workspace">
+    <section class="panel parameter-panel">
+        <div class="panel-heading">
+            <div><span class="section-kicker">DEVICE PARAMETERS</span><h2>@SelectedDevice.Name · 模拟输入</h2></div>
+            <StatusPill Text="@(SelectedDevice.IsRunning ? "测试中" : "空闲")" Tone="@(SelectedDevice.IsRunning ? "blue" : "neutral")" />
+        </div>
+        @if (SelectedDevice.Kind == DeviceKind.DEC3000)
+        {
+            <div class="form-section-title"><span>电气参数</span><small>写入虚拟下位机</small></div>
+            <div class="form-grid">
+                <label class="field"><span>输出电压 (V)</span><input type="number" @bind="p.OutputVoltageVolts" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>测试频率 (Hz)</span><input type="number" @bind="p.FrequencyHz" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>电压上限 (V)</span><input type="number" @bind="p.VoltageUpperVolts" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>电压下限 (V)</span><input type="number" @bind="p.VoltageLowerVolts" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>电流上限 (mA)</span><input type="number" step="0.01" @bind="p.CurrentUpperMilliamps" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>电流下限 (mA)</span><input type="number" step="0.01" @bind="p.CurrentLowerMilliamps" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>测试时间 (s)</span><input type="number" step="0.1" @bind="p.TestTimeSeconds" @bind:after="ParametersChanged" /></label>
+                <label class="field"><span>缓升 / 缓降 (s)</span><input type="number" step="0.1" @bind="p.RampUpSeconds" /><small>缓降 @p.RampDownSeconds s</small></label>
+            </div>
+            <div class="form-section-title"><span>测试流程与档位</span></div>
+            <div class="form-grid three">
+                <label class="field"><span>测试类型</span><InputSelect @bind-Value="p.TestKind"><option value="@DeviceTestKind.ACW">ACW 交流耐压</option><option value="@DeviceTestKind.DCW">DCW 直流耐压</option><option value="@DeviceTestKind.IR">IR 绝缘电阻</option><option value="@DeviceTestKind.GB">GB 接地电阻</option><option value="@DeviceTestKind.LC">LC 泄漏电流</option></InputSelect></label>
+                <label class="field"><span>测试步数</span><input type="number" min="1" max="20" @bind="p.StepCount" /></label>
+                <label class="field"><span>电流档位</span><select @bind="p.CurrentRange"><option value="0">自动</option><option value="1">20 mA</option><option value="2">4 mA</option><option value="3">400 µA</option></select></label>
+                <label class="field"><span>环境温度 (℃)</span><input type="number" step="0.1" @bind="p.TemperatureCelsius" /></label>
+                <label class="field"><span>噪声 / 波动 (%)</span><input type="number" step="0.1" @bind="p.NoisePercent" /></label>
+                <label class="field"><span>NG 概率 (%)</span><input type="number" step="1" @bind="p.NgRatePercent" /></label>
+            </div>
+            <div class="toggle-grid">
+                <label class="switch-row"><span><strong>NG 后继续</strong><small>否则中止后续测试步</small></span><input type="checkbox" @bind="p.ContinueOnNg" /></label>
+                <label class="switch-row"><span><strong>启动锁</strong><small>模拟面板启动锁定</small></span><input type="checkbox" @bind="p.StartLock" /></label>
+                <label class="switch-row"><span><strong>PID 模式</strong><small>写入 5A1A 系统参数</small></span><input type="checkbox" @bind="p.PidMode" /></label>
+                <label class="switch-row"><span><strong>PLC 输出</strong><small>模拟过程控制输出</small></span><input type="checkbox" @bind="p.PlcOutput" /></label>
+            </div>
+        }
+        else
+        {
+            <div class="io-panel">
+                <div class="io-visual">
+                    @for (var i = 0; i < 16; i++)
+                    {
+                        var bit = i < 8;
+                        <div class="io-channel @(bit ? "active" : "")"><span>@i.ToString("X2")</span><i></i></div>
+                    }
+                </div>
+                <h3>信号单元 M4010</h3>
+                <p>输入地址 <code>0x21</code>，三色灯 <code>0x20</code>，开关量 <code>0x22</code>，面板指示 <code>0x23</code>。可在脚本调试页编译并执行原始 GetSignal / SetSignal 定制脚本。</p>
+                <label class="field"><span>模拟环境温度 (℃)</span><input type="number" @bind="p.TemperatureCelsius" /></label>
+                <div class="button-row"><button class="button secondary" @onclick='() => SendFrame(SelectedDevice, [0x5A,0xA5,0x04,0x82,0x0F,0xEE,0x00])'>模拟启动</button><button class="button secondary" @onclick='() => SendFrame(SelectedDevice, [0x5A,0xA5,0x04,0x82,0x0F,0x01,0x00])'>模拟停止</button></div>
+            </div>
+        }
+        <div class="parameter-actions">
+            <span><AppIcon Name="info" />参数保存在当前浏览器会话，不会发送到真实设备。</span>
+            <button class="button primary small" @onclick="LoadParameters">下载参数到设备</button>
+        </div>
+    </section>
+
+    <section class="panel device-run-panel">
+        <div class="panel-heading"><div><span class="section-kicker">TEST EXECUTION</span><h2>@SelectedDevice.Name · 实时运行</h2></div><StatusPill Text="@SelectedDevice.Snapshot.RunState.ToString()" Tone="@(SelectedDevice.IsRunning ? "blue" : "neutral")" /></div>
+        <div class="device-run-display">
+            <div class="run-reading"><span>@(snapshot.CurrentStep?.MainReading ?? "0.00")</span><small>@(snapshot.CurrentStep?.UnitLabel() ?? "kV")</small></div>
+            <div class="run-reading secondary"><span>@(snapshot.CurrentStep?.SubReading ?? "0.000")</span><small>@(SelectedDevice.Kind == DeviceKind.DEC3000 ? "mA" : "I/O")</small></div>
+            <progress max="100" value="@snapshot.Progress"></progress>
+            <div class="run-meta"><span>@(snapshot.Run?.Message ?? "等待启动")</span><strong>@snapshot.Progress.ToString("0")%</strong></div>
+        </div>
+        <div class="button-row">
+            @if (!SelectedDevice.IsRunning)
+            {
+                <button class="button success" @onclick='() => SelectedDevice.StartTest()'><AppIcon Name="play" />启动模拟</button>
+            }
+            else
+            {
+                <button class="button danger" @onclick='() => SelectedDevice.StopTest()'><AppIcon Name="stop" />停止</button>
+            }
+            <button class="button secondary" @onclick='() => SelectedDevice.Tick(1)'>推进 1 秒</button>
+            <button class="button secondary" @onclick='() => SelectedDevice.RunSelfCheck()'>自检</button>
+        </div>
+        <div class="step-list">
+            @foreach (var step in snapshot.Run?.Steps ?? [])
+            {
+                <div class="step-row @(step.IsActive ? "active" : "")">
+                    <span class="step-index">@step.Order.ToString("00")</span>
+                    <div><strong>@step.Name</strong><small>@step.Message · @step.DurationSeconds.ToString("0.#")s</small></div>
+                    <span class="step-result @(step.IsCompleted ? step.IsPassed ? "ok" : "ng" : "")">@step.ResultText()</span>
+                </div>
+            }
+            @if (snapshot.Run?.Steps is null or { Count: 0 })
+            {
+                <div class="empty-inline">尚未运行测试。启动后将逐步生成测量数据。</div>
+            }
+        </div>
+    </section>
+</div>
+
+<section class="panel protocol-panel">
+    <div class="panel-heading">
+        <div><span class="section-kicker">PROTOCOL TRACE</span><h2>最近报文</h2></div>
+        <div class="button-row"><button class="button tiny secondary" @onclick='() => SendIdentify(SelectedDevice)'>识别</button><button class="button tiny secondary" @onclick='() => SendVersion(SelectedDevice)'>查询版本</button><button class="button tiny ghost" @onclick='() => SelectedDevice.ClearTraffic()'>清空</button></div>
+    </div>
+    <div class="trace-list">
+        @foreach (var frame in snapshot.RecentTraffic.Reverse().Take(12))
+        {
+            <div class="trace-row">
+                <time>@frame.Timestamp.ToLocalTime().ToString("HH:mm:ss.fff")</time>
+                <span class="trace-direction @frame.Direction.ToString().ToLowerInvariant()">@(frame.Direction == ProtocolDirection.Sent ? "TX →" : "← RX")</span>
+                <code>@frame.Hex</code>
+                <span>@frame.Description</span>
+            </div>
+        }
+        @if (snapshot.RecentTraffic.Count == 0)
+        {
+            <div class="empty-inline">暂无报文。点击“查询版本”或“发送识别帧”查看协议应答。</div>
+        }
+    </div>
+</section>
+
+@code {
+    private string selectedId = "DEC3000";
+    private VirtualDevice SelectedDevice => DeviceSim.GetRequiredDevice(selectedId);
+    private DeviceParameters p => SelectedDevice.Parameters;
+    private DeviceSnapshot snapshot => SelectedDevice.GetSnapshot();
+
+    protected override void OnInitialized() => DeviceSim.Changed += OnChanged;
+    private void OnChanged(object? sender, DeviceChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    private void ParametersChanged() => State.SyncDeviceParameters();
+    private void LoadParameters() => SelectedDevice.LoadParameters();
+    private void SelfCheckAll() => DeviceSim.RunSelfCheckAll();
+
+    private void SendIdentify(VirtualDevice device) => SendFrame(device, [0x5A, 0xA5, 0x04, 0x82, 0xF0, 0xE0, 0x00]);
+    private void SendVersion(VirtualDevice device) => SendFrame(device, [0x5A, 0xA5, 0x03, 0x82, 0xF0, 0x80]);
+    private void SendFrame(VirtualDevice device, byte[] bytes) => device.HandleFrame(bytes);
+
+    private static string SelfCheckText(DeviceSnapshot snap) => snap.SelfCheck switch
+    {
+        DeviceSelfCheckState.Passed => "自检通过",
+        DeviceSelfCheckState.Failed => "自检失败",
+        DeviceSelfCheckState.Checking => "自检中",
+        _ => "未自检"
+    };
+
+    public void Dispose() => DeviceSim.Changed -= OnChanged;
+}

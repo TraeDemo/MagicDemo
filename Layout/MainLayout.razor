@@ -1,0 +1,244 @@
+@inherits LayoutComponentBase
+@inject DemoConfigService Config
+@inject DemoStateService State
+@inject DeviceSimulationService Devices
+@inject UserService Users
+@implements IDisposable
+
+<div class="app-shell @(mobileOpen ? "mobile-open" : "")">
+    <div class="sidebar-scrim" @onclick="() => mobileOpen = false"></div>
+    <aside class="sidebar">
+        <div class="brand-block">
+            <div class="brand-mark">
+                @if (Config.Current.EnterpriseLogo && !string.IsNullOrWhiteSpace(Config.Current.LogoUrl) && Config.Current.LogoUrl != "images/logo.svg")
+                {
+                    <img src="@Config.Current.LogoUrl" alt="企业 Logo" />
+                }
+                else
+                {
+                    <span>M</span>
+                }
+            </div>
+            <div class="brand-text">
+                <strong>Magic<span>Test</span></strong>
+                <small>电气安全测试平台</small>
+            </div>
+            <button class="icon-button mobile-close" @onclick="() => mobileOpen = false" aria-label="关闭菜单"><AppIcon Name="close" /></button>
+        </div>
+
+        <div class="site-switcher">
+            <span class="site-avatar">D</span>
+            <div><small>当前工作空间</small><strong>Magic.Demo</strong></div>
+            <span class="environment-tag">本地模拟</span>
+        </div>
+
+        <nav class="main-nav" aria-label="主导航">
+            <div class="nav-section-label">交付与协作</div>
+            @if (Users.IsSuperUser)
+            {
+                <NavLink href="orders" Match="NavLinkMatch.All" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="orders" /><span>订单配置</span><span class="nav-count">@deployOrderCount</span>
+                </NavLink>
+            }
+            <NavLink href="tasks" ActiveClass="active" @onclick="CloseMobile">
+                <AppIcon Name="report" /><span>任务表</span>
+            </NavLink>
+            <div class="nav-section-label">测试工作台</div>
+            <NavLink href="desktop" ActiveClass="active" @onclick="CloseMobile">
+                <AppIcon Name="desktop" /><span>@Config.T("Desktop")</span>
+            </NavLink>
+            @if (Config.Current.ShowRemote)
+            {
+                <NavLink href="remote" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="device" /><span>@Config.T("Remote")</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowDocEdit)
+            {
+                <NavLink href="doc-edit" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="edit" /><span>@Config.T("DocEdit")</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowDocManage)
+            {
+                <NavLink href="doc-manage" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="folder" /><span>@Config.T("DocManage")</span>
+                </NavLink>
+            }
+            @if (Users.IsSuperUser)
+            {
+                <NavLink href="devices" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="device" /><span>@Config.T("DeviceState")</span><i class="nav-dot @(Devices.AllOnline ? "online" : "")"></i>
+                </NavLink>
+                <NavLink href="scripts" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="script" /><span>@Config.T("ScriptDebug")</span><span class="nav-tag">Roslyn</span>
+                </NavLink>
+                <NavLink href="compile" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="code" /><span>动态编译</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowReport)
+            {
+                <NavLink href="reports" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="report" /><span>测试报告</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowOffset)
+            {
+                <NavLink href="offset" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="settings" /><span>@Config.T("SysOffset")</span>
+                </NavLink>
+            }
+            <div class="nav-section-label">系统</div>
+            @if (Users.IsSuperUser)
+            {
+                <NavLink href="templates" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="template" /><span>@Config.T("TemplateManage")</span>
+                </NavLink>
+                <NavLink href="desktop-layouts" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="desktop" /><span>桌面视图</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowSetting)
+            {
+                <NavLink href="settings" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="settings" /><span>@Config.T("SysSet")</span>
+                </NavLink>
+            }
+            @if (Users.Current.ShowAccount)
+            {
+                <NavLink href="users" ActiveClass="active" @onclick="CloseMobile">
+                    <AppIcon Name="users" /><span>@Config.T("UserManage")</span>
+                </NavLink>
+            }
+        </nav>
+
+        <div class="sidebar-foot">
+            <div class="connection-card">
+                <div class="connection-title"><span class="live-dot"></span>虚拟设备已连接</div>
+                <div class="connection-meta"><span>DEC3000</span><span>@(Devices.Dec3000.Snapshot.Version)</span></div>
+                <div class="connection-meta"><span>M4010 I/O</span><span>@(Devices.M4010.IsOnline ? "在线" : "离线")</span></div>
+            </div>
+            <div class="user-row">
+                <span class="user-avatar">@Users.Current.Name[..1].ToUpperInvariant()</span>
+                <div><strong>@Users.Current.Name</strong><small>@(Users.IsSuperUser ? "超级用户" : Users.Current.ShowSetting ? "管理员" : "普通用户")</small></div>
+                <span class="user-version">DEMO</span>
+            </div>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <button class="icon-button menu-button" @onclick="() => mobileOpen = true" aria-label="打开菜单"><AppIcon Name="menu" /></button>
+            <div class="breadcrumb"><span>Magic Admin</span><AppIcon Name="chevron" /><strong>@CurrentSection</strong></div>
+            <div class="topbar-right">
+                <a class="topbar-task-link" href="tasks"><AppIcon Name="report" /><span>任务表</span></a>
+                @if (State.SelectedOrder is not null)
+                {
+                    <div class="active-order" title="@State.SelectedOrder.Customer">
+                        <span>当前订单</span><strong>@State.SelectedOrder.ReviewNo</strong>
+                    </div>
+                }
+                <div class="topbar-divider"></div>
+                <span class="topbar-status"><span class="live-dot"></span>演示环境</span>
+                <span class="topbar-time">@DateTime.Now.ToString("yyyy-MM-dd")</span>
+                <div class="topbar-user-wrap">
+                    <button class="topbar-user" @onclick="() => userMenuOpen = !userMenuOpen" aria-expanded="@userMenuOpen" aria-label="用户菜单">
+                        <span>@Users.Current.Name[..1].ToUpperInvariant()</span><strong>@Users.Current.Name</strong><AppIcon Name="chevron" />
+                    </button>
+                    @if (userMenuOpen)
+                    {
+                        <div class="topbar-user-popover">
+                            <div><strong>@Users.Current.Name</strong><small>@(Users.IsSuperUser ? "超级用户" : "演示用户")</small></div>
+                            @if (Users.IsSuperUser)
+                            {
+                                <a href="users" @onclick="CloseUserMenu">用户与权限</a>
+                            }
+                            <a href="settings" @onclick="CloseUserMenu">系统设置</a>
+                            <button class="topbar-switch-user" @onclick="CycleDemoUser">切换演示用户</button>
+                        </div>
+                    }
+                </div>
+            </div>
+        </header>
+        <main class="page-content">
+            @Body
+            <footer class="app-footer">
+                <span>@Config.Copyright</span>
+                <span>Magic.Demo · 浏览器内模拟，不连接真实硬件</span>
+            </footer>
+        </main>
+    </div>
+</div>
+
+@code {
+    private bool mobileOpen;
+    private bool userMenuOpen;
+    private int deployOrderCount = 16;
+    private string CurrentSection
+    {
+        get
+        {
+            var path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?')[0].TrimEnd('/');
+            return path switch
+            {
+                "orders" => "订单配置",
+                "desktop" => "产品测试",
+                "devices" => "仪表状态",
+                "scripts" => "脚本调试",
+                "settings" => "系统设置",
+                "reports" => "测试报告",
+                "templates" => "模板管理",
+                "desktop-layouts" => "桌面视图",
+                "doc-edit" => "程序编辑",
+                "doc-manage" => "程序管理",
+                "users" => "用户管理",
+                "offset" => "系统校准",
+                "remote" => "远程控制",
+                "tasks" => "任务表",
+                "compile" => "动态编译",
+                _ => "工作台"
+            };
+        }
+    }
+
+    [Inject] private NavigationManager NavigationManager { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        Users.Initialize();
+        Config.Changed += OnChanged;
+        State.Changed += OnChanged;
+        Users.Changed += OnChanged;
+        Devices.Changed += OnChanged;
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => SafeRefresh();
+    private void OnChanged(object? sender, EventArgs e) => SafeRefresh();
+    private async void SafeRefresh()
+    {
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* 布局已释放。 */ }
+        catch (InvalidOperationException) { /* 渲染器正在关闭。 */ }
+    }
+    private void CloseMobile() => mobileOpen = false;
+    private void CloseUserMenu() => userMenuOpen = false;
+    private void CycleDemoUser()
+    {
+        var count = Users.Users.Count;
+        if (count == 0) return;
+        var next = Users.IsSuperUser ? 0 : (Users.CurrentIndex + 1) % count;
+        Users.SwitchCurrent(next);
+        userMenuOpen = false;
+    }
+
+    public void Dispose()
+    {
+        Config.Changed -= OnChanged;
+        State.Changed -= OnChanged;
+        Users.Changed -= OnChanged;
+        Devices.Changed -= OnChanged;
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

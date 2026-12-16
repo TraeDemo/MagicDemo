@@ -1,0 +1,156 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<v:BaseView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+			xmlns:xct="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+			xmlns:local="clr-namespace:Magic"
+			xmlns:v="clr-namespace:Magic.Views"
+			xmlns:p="clr-namespace:Magic.Views.Desktop"
+			xmlns:vm="clr-namespace:Magic.ViewModels"
+			xmlns:cnv="clr-namespace:Magic.Converters"
+			x:DataType="vm:DesktopViewModel"
+			x:Class="Magic.Views.DesktopPage"
+			BackgroundColor="{StaticResource BackgroundColor}"
+			Shell.FlyoutBehavior="{Binding CanFlyout}">
+	<ContentPage.Resources>
+		<StyleSheet>
+			<![CDATA[
+				Label {
+					font-size: 24;
+					-maui-vertical-text-alignment: center;
+				}
+				BoxView {
+					color: LightSteelBlue;
+				}
+			]]>
+		</StyleSheet>
+		<Color x:Key="NormColor">Black</Color>
+		<Color x:Key="FailColor">Red</Color>
+		<Color x:Key="DisabledColor">DarkGray</Color>
+		<cnv:BoolToObjectConverter x:Key="IsEnableToColorConverter"
+								   TrueObject="{StaticResource NormColor}"
+								   FalseObject="{StaticResource DisabledColor}" />
+		<cnv:BoolToObjectConverter x:Key="IsFailToColorConverter"
+								   TrueObject="{StaticResource FailColor}"
+								   FalseObject="{StaticResource NormColor}" />
+		<cnv:BoolToObjectConverter x:Key="IsFailToTextConverter"
+								   NullEnable="True"
+								   TrueObject="{StaticResource NG}"
+								   FalseObject="{StaticResource OK}" />
+	</ContentPage.Resources>
+
+	<Shell.TitleView>
+		<p:TitleBarView />
+	</Shell.TitleView>
+
+	<Grid RowSpacing="0"
+		  ColumnSpacing="0"
+		  RowDefinitions="48,5*,*"
+		  ColumnDefinitions="5*,*,Auto">
+		<!--测试项标题-->
+		<Grid ColumnDefinitions="*,*,*,1.8*,100"
+			  BackgroundColor="{StaticResource BackgroundColor_Header}">
+			<Grid.Resources>
+				<StyleSheet>
+					<![CDATA[
+						Label {
+							font-size: 28;
+							text-align: center;
+						}
+					]]>
+				</StyleSheet>
+			</Grid.Resources>
+			<Label Grid.Column="0"
+				   Text="{StaticResource Item}" />
+			<Label Grid.Column="1"
+				   Text="{StaticResource Parameters}" />
+			<Label Grid.Column="2"
+				   Text="{StaticResource Sets}" />
+			<Label Grid.Column="3"
+				   Text="{StaticResource Values}" />
+			<Label Grid.Column="4"
+				   Text="{StaticResource Result}" />
+		</Grid>
+
+		<!--测试项表格-->
+		<CollectionView Grid.Row="1"
+						ItemsSource="{Binding ItemList}"
+						SelectedItem="{Binding SelectedItem}"
+						SelectionMode="Single"
+						SelectionChanged="ScrollToSelection">
+			<CollectionView.ItemTemplate>
+				<DataTemplate x:DataType="vm:ItemViewModel">
+					<!--测试项行定义-->
+					<Grid ColumnDefinitions="*,*,*,1.8*,100">
+						<!--名称-->
+						<Label Grid.Column="0"
+							   Text="{Binding Core.Name}"
+							   HorizontalTextAlignment="Center"
+							   TextColor="{Binding IsEnable,Converter={StaticResource IsEnableToColorConverter}}" />
+						<!--设置项-->
+						<Label Grid.Column="1"
+							   Text="{Binding VisibleSetValue}" />
+						<!--结果项内嵌表格-->
+						<VerticalStackLayout Grid.Column="2"
+											 Grid.ColumnSpan="3"
+											 BindableLayout.ItemsSource="{Binding VisibleResultItems}">
+							<BindableLayout.ItemTemplate>
+								<DataTemplate x:DataType="vm:ItemParameterViewModel">
+									<!--结果项行定义-->
+									<Grid ColumnDefinitions="*,1.8*,100">
+										<!--名称-->
+										<Label Grid.Column="0"
+											   Text="{Binding ResultCore.Label}" />
+										<!--值-->
+										<Label Grid.Column="1"
+											   Text="{Binding Display}"
+											   FontSize="28" />
+										<!--结论-->
+										<Label Grid.Column="2"
+											   Text="{Binding IsFail,Converter={StaticResource IsFailToTextConverter},TargetNullValue='-'}"
+											   TextColor="{Binding IsFail,Converter={StaticResource IsFailToColorConverter}}"
+											   HorizontalTextAlignment="Center" />
+										<!--格线-->
+										<BoxView Grid.ColumnSpan="3"
+												 Color="LightGray"
+												 HeightRequest="1"
+												 VerticalOptions="End" />
+									</Grid>
+								</DataTemplate>
+							</BindableLayout.ItemTemplate>
+						</VerticalStackLayout>
+
+						<!--格线-->
+						<BoxView Grid.Column="0"
+								 WidthRequest="1"
+								 HorizontalOptions="End" />
+						<BoxView Grid.Column="1"
+								 WidthRequest="1"
+								 HorizontalOptions="End" />
+						<BoxView Grid.Column="2"
+								 WidthRequest="1"
+								 HorizontalOptions="End" />
+						<BoxView Grid.Column="3"
+								 WidthRequest="1"
+								 HorizontalOptions="End" />
+						<BoxView Grid.ColumnSpan="5"
+								 HeightRequest="1"
+								 VerticalOptions="End" />
+					</Grid>
+				</DataTemplate>
+			</CollectionView.ItemTemplate>
+		</CollectionView>
+
+		<!--突出显示当前测试项-->
+		<p:HighlightView Grid.Row="1"
+						 Grid.Column="0" />
+		<!--状态边栏-->
+		<p:StatusSideView Grid.Column="1"
+						  Grid.RowSpan="3" />
+		<!--曲线区-->
+		<p:GraphListView Grid.Row="2"
+						 Grid.Column="0" />
+		<!--右侧工具栏-->
+		<p:ToolBarView Grid.Column="2"
+					   Grid.RowSpan="3" />
+	</Grid>
+</v:BaseView>

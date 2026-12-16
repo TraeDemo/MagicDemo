@@ -1,0 +1,64 @@
+{
+  "orders": [
+    {
+      "id": "PKG-261209-01",
+      "customer": "青岛海思伟创电子科技有限公司",
+      "reviewNo": "PS-2026-1209-01",
+      "product": "电机综合测试系统",
+      "version": "V26.12.09",
+      "packageName": "MotorTest_261209.zip",
+      "updatedAt": "2026-12-09T09:30:00+08:00",
+      "status": "待配置",
+      "platform": "windows10.0.19041.0",
+      "recommendedScripts": ["Auto.启用 演示版.bat", "Check.目标平台.bat", "Edit.更改公司名称.bat", "Date.更改有效期限.bat"]
+    },
+    {
+      "id": "PKG-261208-04",
+      "customer": "苏州衡川动力科技有限公司",
+      "reviewNo": "PS-2026-1208-04",
+      "product": "新能源线束安规测试台",
+      "version": "V26.12.08",
+      "packageName": "HarnessSafety_261208.zip",
+      "updatedAt": "2026-12-08T16:10:00+08:00",
+      "status": "配置中",
+      "platform": "android;windows10.0.19041.0",
+      "recommendedScripts": ["Auto.启用 演示版.bat", "Auto.启用 结果项合并.bat", "Upload.更改Logo.bat"]
+    },
+    {
+      "id": "PKG-261206-02",
+      "customer": "宁波北辰家用电器有限公司",
+      "reviewNo": "PS-2026-1206-02",
+      "product": "小家电安规检测线",
+      "version": "V26.12.06",
+      "packageName": "ApplianceLine_261206.zip",
+      "updatedAt": "2026-12-06T11:20:00+08:00",
+      "status": "已发布",
+      "platform": "windows10.0.19041.0",
+      "recommendedScripts": ["Date.更改有效期限.bat", "Edit.更改公司名称.bat", "Upload.更改背景图.bat"]
+    },
+    {
+      "id": "PKG-261203-07",
+      "customer": "深圳云储能源股份有限公司",
+      "reviewNo": "PS-2026-1203-07",
+      "product": "储能变流器测试设备",
+      "version": "V26.12.03",
+      "packageName": "EnergyStorage_261203.zip",
+      "updatedAt": "2026-12-03T14:45:00+08:00",
+      "status": "待配置",
+      "platform": "android",
+      "recommendedScripts": ["Check.目标平台.bat", "Auto.启用 SQL Server.bat", "Check.远程控制协议.bat"]
+    },
+    {
+      "id": "PKG-261128-03",
+      "customer": "武汉精工电机有限公司",
+      "reviewNo": "PS-2026-1128-03",
+      "product": "无刷电机出厂测试台",
+      "version": "V26.11.28",
+      "packageName": "BrushlessMotor_261128.zip",
+      "updatedAt": "2026-11-28T10:05:00+08:00",
+      "status": "已发布",
+      "platform": "windows10.0.19041.0",
+      "recommendedScripts": ["Auto.启用 控制台.bat", "Auto.启用 开放连续启动.bat"]
+    }
+  ]
+}

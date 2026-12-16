@@ -1,0 +1,19 @@
+[
+  {
+    "Name": "自定义输入",
+    "Path": "Script/InputItem.cs"
+  },
+  {
+    "Name": "自定义输入(含上下限)",
+    "Path": "Script/InputItem_Limit.cs"
+  },
+  {
+    "Name": "环境温度-NTC",
+    "Readme": "通过测试项测量环境温度,代替系统传感器测量的温度",
+    "Path": "Script/EnvTemp_NTC.cs"
+  },
+  {
+    "Name": "环境温度-内置",
+    "Path": "Script/EnvTemp_Inner.cs"
+  }
+]

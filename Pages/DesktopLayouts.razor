@@ -1,0 +1,61 @@
+@page "/desktop-layouts"
+@inject ScriptLibrary Library
+@inject BatchInterpreter Interpreter
+@inject DemoConfigService Config
+
+<PageHeader Eyebrow="DESKTOP APPEARANCE" Title="桌面视图" Description="安装 Script 目录中的 DesktopPage XAML 布局模板。该页面负责界面主题，不是测试项模板库。">
+    <Actions><a href="templates" class="button secondary"><AppIcon Name="template" />返回模板管理</a><a href="desktop" class="button primary"><AppIcon Name="desktop" />预览桌面</a></Actions>
+</PageHeader>
+
+<div class="template-card-grid">
+    @foreach (var template in templates)
+    {
+        var layoutName = template.Name;
+        <article class="template-card @(Config.Current.DesktopLayout == layoutName ? "active" : "")">
+            <div class="template-preview @PreviewClass(layoutName)">
+                @if (layoutName == "网格视图")
+                {
+                    <div class="preview-toolbar"></div><div class="preview-cards"><i></i><i></i><i></i><i></i></div>
+                }
+                else if (layoutName == "列表视图")
+                {
+                    <div class="preview-toolbar"></div><div class="preview-table"><b></b>@for (var i = 0; i < 5; i++) { <i></i> }</div>
+                }
+                else
+                {
+                    <div class="preview-toolbar"></div><div class="preview-table multiline"><b></b>@for (var i = 0; i < 4; i++) { <i></i><em></em> }</div>
+                }
+                @if (Config.Current.DesktopLayout == layoutName) { <span class="current-template"><AppIcon Name="check" />当前使用</span> }
+            </div>
+            <div class="template-card-body"><span class="section-kicker">XAML TEMPLATE</span><h2>@layoutName</h2><p>@Description(layoutName)</p><code>@template.FileName</code><button class="button @(Config.Current.DesktopLayout == layoutName ? "secondary" : "primary") full" disabled="@running" @onclick="() => Apply(template)">@ButtonText(template, layoutName)</button></div>
+        </article>
+    }
+</div>
+
+<section class="panel template-source-note">
+    <AppIcon Name="info" />
+    <div><strong>桌面布局如何驱动页面？</strong><p>安装操作把原始 XAML 写入 <code>Magic/Views/DesktopPage.xaml</code>，配置服务读取布局特征，Blazor 产品测试页随后切换为对应布局。测试项本身的参数、启停和报告属性请前往 <a href="templates" class="text-link">模板管理</a>。</p></div>
+</section>
+
+@code {
+    private List<ScriptParameter> templates = [];
+    private string? running;
+    protected override async Task OnInitializedAsync()
+        => templates = (await Library.GetScriptsAsync()).Where(x => x.Kind == ScriptKind.Template).ToList();
+
+    private async Task Apply(ScriptParameter template)
+    {
+        running = template.Path;
+        try { await Library.ExecuteAsync(template, Interpreter); }
+        finally { running = null; }
+    }
+
+    private string ButtonText(ScriptParameter template, string layoutName) => running == template.Path ? "安装中…" : Config.Current.DesktopLayout == layoutName ? "重新安装" : "应用模板";
+    private static string PreviewClass(string layoutName) => layoutName switch { "网格视图" => "grid", "列表视图" => "list", _ => "multi" };
+    private static string Description(string layoutName) => layoutName switch
+    {
+        "网格视图" => "双列测试卡片，突出当前项、设定参数与多行结果，适合触控操作。",
+        "列表视图" => "紧凑单行表格，将设定与结果格式化为文本，适合快速总览。",
+        _ => "主测试项与多结果子行，设定值、结果名称和结论分列展示。"
+    };
+}

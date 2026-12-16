@@ -1,0 +1,263 @@
+@page "/desktop"
+@inject DemoStateService State
+@inject DemoConfigService Config
+@inject DeviceSimulationService DeviceSim
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageHeader Eyebrow="LIVE TEST DESKTOP" Title="@Config.T("Desktop")" Description="@($"{State.DocName} · {Config.Current.StationNum} 工位 · {Config.Current.DesktopLayout}")">
+    <Actions>
+        <button class="button secondary" @onclick='() => Navigation.NavigateTo("orders")'><AppIcon Name="orders" />订单配置</button>
+        @if (!snapshot.IsRunning)
+        {
+            <button class="button success" @onclick="Start"><AppIcon Name="play" />开始测试</button>
+        }
+        else
+        {
+            <button class="button danger" @onclick="Stop"><AppIcon Name="stop" />停止</button>
+        }
+    </Actions>
+</PageHeader>
+
+@if (!string.IsNullOrWhiteSpace(State.LastError))
+{
+    <p class="form-error" role="alert">@State.LastError</p>
+}
+
+<div class="desktop-metrics">
+    <MetricCard Label="当前程序" Value="@enabledCount.ToString()" Suffix="项" Foot="@State.DocName" />
+    <MetricCard Label="合格 / 不合格" Value="@snapshot.Statistics.Passed.ToString()" Suffix="@($"/ {snapshot.Statistics.Failed}")" Tone="split" Foot="本次设备累计统计" />
+    <MetricCard Label="合格率" Value="@snapshot.Statistics.PassRate.ToString("0.#")" Suffix="%" Tone="blue" Foot="中止步骤不计入分母" />
+    <MetricCard Label="运行状态" Value="@RunTitle" Tone="@(snapshot.IsRunning ? "running" : "")" Foot="@(snapshot.Run?.Message ?? "设备就绪，等待开始")" />
+</div>
+
+<div class="test-cockpit">
+    <div class="cockpit-main">
+        <div class="cockpit-toolbar">
+            <div class="doc-selector"><span class="doc-icon"><AppIcon Name="folder" /></span><div><small>当前测试程序</small><strong>@State.DocName</strong></div><AppIcon Name="chevron" /></div>
+            <div class="product-field"><label>产品编码</label><input value="@State.ProductCode" @onchange='e => State.SetProductCode(e.Value?.ToString() ?? "")' /></div>
+            <div class="run-progress"><div><span>@(snapshot.Run?.CurrentStepOrder ?? 0) / @(snapshot.Run?.TotalSteps ?? enabledCount)</span><strong>@snapshot.Progress.ToString("0")%</strong></div><progress max="100" value="@snapshot.Progress"></progress></div>
+        </div>
+
+        <div class="test-stage">
+            @if (State.Items.Count == 0 || enabledCount == 0)
+            {
+                <div class="empty-state" role="status">
+                    <AppIcon Name="edit" />
+                    <strong>@(State.Items.Count == 0 ? "当前程序为空" : "没有已启用的测试项")</strong>
+                    <span>请先在“程序编辑”中添加或启用测试项，再开始测试。</span>
+                </div>
+            }
+            <div class="stage-heading">
+                <div><span class="live-dot @(snapshot.IsRunning ? "pulsing" : "idle")"></span><strong>@(snapshot.CurrentStep?.Name ?? "等待测试")</strong><small>@(snapshot.CurrentStep?.Message ?? "所有设备参数已加载")</small></div>
+                <StatusPill Text="@RunTitle" Tone="@(snapshot.IsRunning ? "blue" : snapshot.RunState == DeviceRunState.Completed ? "success" : "neutral")" />
+            </div>
+
+            @if (Config.Current.DesktopLayout == "网格视图")
+            {
+                <div class="test-card-grid">
+                    @foreach (var item in State.Items)
+                    {
+                        var step = StepForItem(item);
+                        <article class="test-item-card @(!item.Enabled ? "disabled" : "") @(step?.IsActive == true ? "active" : "") @(step is { IsCompleted: true, IsPassed: false } ? "failed" : "")">
+                            <div class="item-card-head"><span class="item-index">@item.Id.ToString("00")</span><div><strong>@item.Name</strong><small>@item.Code @(item.IsParallel ? "· 并行" : "")</small></div><ResultBadge Step="step" /></div>
+                            <div class="item-setting"><span>设定值</span><strong>@item.Setting</strong></div>
+                            <div class="item-reading"><span>测试值</span><strong>@(step?.MainReading ?? "—")</strong><small>@(step?.SubReading ?? "")</small></div>
+                            <div class="item-card-foot"><span>@(step?.Message ?? (item.Enabled ? "待运行" : "已停用"))</span><span>@item.Time s</span></div>
+                        </article>
+                    }
+                </div>
+            }
+            else if (Config.Current.DesktopLayout == "列表视图")
+            {
+                <div class="desktop-table-wrap">
+                    <table class="desktop-table list-layout">
+                        <thead><tr><th>项目</th><th>测试参数</th><th>测试值</th><th>结论</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in State.Items)
+                            {
+                                var step = StepForItem(item);
+                                <tr class="@(step?.IsActive == true ? "active" : "") @(!item.Enabled ? "disabled" : "")">
+                                    <td><span class="item-name"><i>@item.Id.ToString("00")</i><strong>@item.Name</strong></span></td>
+                                    <td>@item.Setting</td>
+                                    <td><strong class="reading">@(step is null ? "—" : $"{step.MainReading} / {step.SubReading}")</strong></td>
+                                    <td><ResultBadge Step="step" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="desktop-table-wrap">
+                    <table class="desktop-table multiline-layout">
+                        <thead><tr><th>项目</th><th>测试参数</th><th>设定值</th><th>测试值</th><th>结论</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in State.Items)
+                            {
+                                var step = StepForItem(item);
+                                <tr class="main-result-row @(step?.IsActive == true ? "active" : "")">
+                                    <td rowspan="2"><span class="item-name"><i>@item.Id.ToString("00")</i><strong>@item.Name</strong></span></td>
+                                    <td rowspan="2">@item.Code</td>
+                                    <td rowspan="2">@item.Setting</td>
+                                    <td>主测试值</td><td><ResultBadge Step="step" /></td>
+                                </tr>
+                                <tr class="sub-result-row">
+                                    <td><strong class="reading">@(step?.MainReading ?? "—") @(step?.UnitLabel())</strong></td>
+                                    <td class="@(step is { IsCompleted: true, IsPassed: false } ? "text-danger" : "")">@(step?.Message ?? "等待数据")</td>
+                                </tr>
+                                @if (Config.Current.EnableMultiline)
+                                {
+                                    <tr class="sub-result-row merged-result"><td>次测试值</td><td>@(step?.SubReading ?? "—")</td><td>@(step?.FrequencyHz.ToString("0.#") ?? "—") Hz</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="curve-panel">
+            <div class="panel-heading compact"><div><span class="section-kicker">REAL-TIME SAMPLE</span><h2>@(snapshot.CurrentStep?.Name ?? "输出采样")</h2></div><div class="curve-reading"><strong>@(snapshot.CurrentStep?.MainReading ?? "0")</strong><span>@(snapshot.CurrentStep?.UnitLabel() ?? "kV")</span></div></div>
+            <TestCurve Values="curveValues" MaxValue="Math.Max(1, DeviceSim.Dec3000.Parameters.OutputVoltageVolts / 1000)" Unit="kV" Duration="DeviceSim.Dec3000.Parameters.TestTimeSeconds" />
+        </div>
+    </div>
+
+    <aside class="test-sidebar">
+        <section class="side-stat-block">
+            <h3>测试统计</h3>
+            <div class="stats-donut" style="--pass-rate:@($"{snapshot.Statistics.PassRate}%")">
+                <div><strong>@snapshot.Statistics.PassRate.ToString("0.#")%</strong><span>合格率</span></div>
+            </div>
+            <div class="side-stat-row pass"><span>合格</span><strong>@snapshot.Statistics.Passed</strong></div>
+            <div class="side-stat-row fail"><span>不合格</span><strong>@snapshot.Statistics.Failed</strong></div>
+            <div class="side-stat-row"><span>中止</span><strong>@snapshot.Statistics.Aborted</strong></div>
+            <button class="button tiny ghost-light full" @onclick="State.ResetAllStatistics">统计清零</button>
+        </section>
+
+        <section class="side-info-block">
+            <h3>设备状态</h3>
+            <div class="device-mini-row"><span class="device-symbol">D</span><div><strong>DEC3000</strong><small>@snapshot.Version · @snapshot.Baudrate bps</small></div><i class="status-led @(snapshot.Online ? "on" : "")"></i></div>
+            <div class="device-mini-row"><span class="device-symbol">I/O</span><div><strong>M4010</strong><small>@(DeviceSim.M4010.IsOnline ? "信号单元在线" : "信号单元离线")</small></div><i class="status-led @(DeviceSim.M4010.IsOnline ? "on" : "")"></i></div>
+            <dl class="live-parameters">
+                <div><dt>输出电压</dt><dd>@((snapshot.CurrentVoltage / 1000).ToString("0.00")) kV</dd></div>
+                <div><dt>泄漏电流</dt><dd>@snapshot.CurrentMilliamps.ToString("0.000") mA</dd></div>
+                <div><dt>环境温度</dt><dd>@snapshot.CurrentTemperature.ToString("0.0") ℃</dd></div>
+                <div><dt>测试频率</dt><dd>@DeviceSim.Dec3000.Parameters.FrequencyHz.ToString("0.#") Hz</dd></div>
+            </dl>
+            <a href="devices" class="side-link">进入仪表状态 <AppIcon Name="chevron" /></a>
+        </section>
+
+        <section class="product-info-block">
+            <h3>产品信息</h3>
+            <div><span>产品编码</span><strong>@State.ProductCode</strong></div>
+            <div><span>订单评审</span><strong>@(State.SelectedOrder?.ReviewNo ?? "本地演示")</strong></div>
+            <div><span>操作员</span><strong>Admin</strong></div>
+            <div><span>到期时间</span><strong>@Config.ExpirationDate?.ToString("yyyy-MM-dd")</strong></div>
+        </section>
+    </aside>
+</div>
+
+@code {
+    private DeviceSnapshot snapshot;
+    private List<double> curveValues = [];
+    private Guid? trackedRun;
+    private int enabledCount => State.Items.Count(x => x.Enabled);
+    private string RunTitle => snapshot.RunState switch
+    {
+        DeviceRunState.Running => "测试中",
+        DeviceRunState.Completed => snapshot.Run?.Result ?? "已完成",
+        DeviceRunState.Stopped => "已停止",
+        DeviceRunState.Faulted => "异常",
+        _ => "就绪"
+    };
+
+    protected override void OnInitialized()
+    {
+        snapshot = DeviceSim.Dec3000.GetSnapshot();
+        State.Changed += OnChanged;
+        Config.Changed += OnChanged;
+        DeviceSim.Changed += OnDeviceChanged;
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void OnDeviceChanged(object? sender, DeviceChangedEventArgs e)
+    {
+        snapshot = DeviceSim.Dec3000.GetSnapshot();
+        if (snapshot.Run is { IsRunning: true } run)
+        {
+            if (trackedRun != run.RunId)
+            {
+                trackedRun = run.RunId;
+                curveValues.Clear();
+            }
+            var value = Math.Max(0, snapshot.CurrentVoltage / 1000);
+            if (curveValues.Count == 0 || Math.Abs(curveValues[^1] - value) > 0.005)
+            {
+                curveValues.Add(value);
+                if (curveValues.Count > 160) curveValues.RemoveAt(0);
+            }
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private TestStepSnapshot? StepForItem(TestDocumentItem item)
+    {
+        var steps = snapshot.Run?.Steps;
+        if (steps is null || steps.Count == 0) return null;
+        var enabled = State.Items.Where(x => x.Enabled).ToList();
+        var index = enabled.FindIndex(x => x.Id == item.Id);
+        if (index < 0 || index >= steps.Count) return null;
+        return steps[index];
+    }
+
+    private void Start()
+    {
+        var enabledItems = State.Items.Where(x => x.Enabled).ToList();
+        if (enabledItems.Count == 0)
+        {
+            State.SetError(State.Items.Count == 0
+                ? "当前程序没有测试项，无法启动；请先在“程序编辑”中插入测试项。"
+                : "当前程序的测试项均已停用，无法启动；请至少启用一个测试项。");
+            return;
+        }
+
+        var rejected = DeviceSim.Devices
+            .Where(device => !device.CanStart(DeviceStartMode.Interface, out _))
+            .Select(device =>
+            {
+                device.CanStart(DeviceStartMode.Interface, out var reason);
+                return $"{device.Name}：{reason}";
+            })
+            .ToList();
+        if (rejected.Count > 0)
+        {
+            State.SetError("启动被设备拒绝：" + string.Join("；", rejected));
+            return;
+        }
+
+        DeviceSim.Dec3000.ReplaceDownloadedSteps(enabledItems.Select(DemoStateService.CreateDeviceStep));
+        curveValues.Clear();
+        var started = DeviceSim.StartAll();
+        State.BeginRun();
+        if (started < DeviceSim.Devices.Count)
+        {
+            var reasons = DeviceSim.Devices.Select(x => $"{x.Name}：{x.LastError}").Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            var detail = reasons.Count > 0 ? string.Join("；", reasons) : "请检查在线状态和启动参数。";
+            State.SetError(started == 0 ? $"启动被设备拒绝：{detail}" : $"部分设备未启动：{detail}");
+            return;
+        }
+        State.SetError(null);
+    }
+
+    private void Stop() => DeviceSim.StopAll();
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Config.Changed -= OnChanged;
+        DeviceSim.Changed -= OnDeviceChanged;
+    }
+}

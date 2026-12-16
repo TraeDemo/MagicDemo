@@ -1,0 +1,50 @@
+name: CI 构建检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 还原并编译
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: 缓存 NuGet 包
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: 还原依赖
+        run: dotnet restore Magic.Demo.csproj
+
+      - name: 编译（Debug）
+        run: dotnet build Magic.Demo.csproj -c Debug --no-restore -p:RunAnalyzers=false
+
+      - name: 发布（Release，验证发布链路可用）
+        run: dotnet publish Magic.Demo.csproj -c Release -p:RunAnalyzers=false -o "${{ runner.temp }}/publish"
+
+      - name: 校验发布产物
+        run: |
+          set -euo pipefail
+          OUT="${{ runner.temp }}/publish/wwwroot"
+          test -f "$OUT/index.html"
+          test -f "$OUT/_framework/blazor.webassembly.js"
+          ls "$OUT/_framework" | grep -q '^dotnet\..*\.wasm$'
+          grep -q '_framework/blazor.webassembly.js' "$OUT/index.html"
+          echo "发布产物校验通过：$(find "$OUT/_framework" -type f | wc -l) 个框架文件，总大小 $(du -sh "$OUT" | cut -f1)"

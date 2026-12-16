@@ -1,0 +1,19 @@
+# .NET 构建产物
+bin/
+obj/
+publish/
+.publish/
+*.user
+*.suo
+.vs/
+.vscode/
+
+# 本地发布与调试产物
+dist/
+artifacts/
+*.log
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db

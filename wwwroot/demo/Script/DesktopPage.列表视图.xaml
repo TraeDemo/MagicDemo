@@ -1,0 +1,123 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<v:BaseView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+			xmlns:xct="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+			xmlns:local="clr-namespace:Magic"
+			xmlns:v="clr-namespace:Magic.Views"
+			xmlns:p="clr-namespace:Magic.Views.Desktop"
+			xmlns:vm="clr-namespace:Magic.ViewModels"
+			xmlns:cnv="clr-namespace:Magic.Converters"
+			x:DataType="vm:DesktopViewModel"
+			x:Class="Magic.Views.DesktopPage"
+			BackgroundColor="{StaticResource BackgroundColor}"
+			Shell.FlyoutBehavior="{Binding CanFlyout}">
+	<ContentPage.Resources>
+		<Color x:Key="NormColor">Black</Color>
+		<Color x:Key="FailColor">Red</Color>
+		<Color x:Key="DisabledColor">DarkGray</Color>
+		<cnv:BoolToObjectConverter x:Key="IsEnableToColorConverter"
+								   TrueObject="{StaticResource NormColor}"
+								   FalseObject="{StaticResource DisabledColor}" />
+		<cnv:BoolToObjectConverter x:Key="IsFailToColorConverter"
+								   TrueObject="{StaticResource FailColor}"
+								   FalseObject="{StaticResource NormColor}" />
+		<cnv:BoolToObjectConverter x:Key="IsFailToTextConverter"
+								   NullEnable="True"
+								   TrueObject="{StaticResource NG}"
+								   FalseObject="{StaticResource OK}" />
+	</ContentPage.Resources>
+
+	<Shell.TitleView>
+		<p:TitleBarView />
+	</Shell.TitleView>
+
+	<Grid RowSpacing="0"
+		  ColumnSpacing="0"
+		  RowDefinitions="48,5*,*"
+		  ColumnDefinitions="5*,*,Auto">
+		<!--测试项标题-->
+		<Grid ColumnDefinitions="240,640,*,120"
+			  BackgroundColor="{StaticResource BackgroundColor_Header}">
+			<Grid.Resources>
+				<StyleSheet>
+					<![CDATA[
+						Label {
+							font-size: 28;
+							text-align: center;
+							-maui-vertical-text-alignment: center;
+						}
+					]]>
+				</StyleSheet>
+			</Grid.Resources>
+			<Label Grid.Column="0"
+				   Text="{StaticResource Item}" />
+			<Label Grid.Column="1"
+				   Text="{StaticResource Parameters}" />
+			<Label Grid.Column="2"
+				   Text="{StaticResource Values}" />
+			<Label Grid.Column="3"
+				   Text="{StaticResource Result}" />
+		</Grid>
+
+		<!--测试项-->
+		<ScrollView Grid.Row="1">
+			<VerticalStackLayout Spacing="1"
+								 BindableLayout.ItemsSource="{Binding ItemList}">
+				<VerticalStackLayout.Resources>
+					<StyleSheet>
+						<![CDATA[
+							Label {
+								font-size: 24;
+								-maui-vertical-text-alignment: center;
+							}
+							BoxView {
+								color: LightGray;
+							}
+						]]>
+					</StyleSheet>
+				</VerticalStackLayout.Resources>
+				<BindableLayout.ItemTemplate>
+					<DataTemplate x:DataType="vm:ItemViewModel">
+						<Grid ColumnDefinitions="240,640,*,120"
+							  ColumnSpacing="2">
+							<Label Grid.Column="0"
+								   Text="{Binding Core.Name}"
+								   HorizontalTextAlignment="Center" />
+							<Label Grid.Column="1"
+								   Text="{Binding VisibleSetText}" />
+							<Label Grid.Column="2"
+								   Text="{Binding VisibleResultText}" />
+							<Label Grid.Column="3"
+								   Text="{Binding IsFail,Converter={StaticResource IsFailToTextConverter},TargetNullValue='-'}"
+								   TextColor="{Binding IsFail,Converter={StaticResource IsFailToColorConverter}}"
+								   HorizontalTextAlignment="Center" />
+
+							<BoxView Grid.Column="0"
+									 WidthRequest="1"
+									 HorizontalOptions="End" />
+							<BoxView Grid.Column="1"
+									 WidthRequest="1"
+									 HorizontalOptions="End" />
+							<BoxView Grid.Column="2"
+									 WidthRequest="1"
+									 HorizontalOptions="End" />
+							<BoxView Grid.Column="3"
+									 WidthRequest="1"
+									 HorizontalOptions="End" />
+							<BoxView Grid.ColumnSpan="4"
+									 HeightRequest="1"
+									 VerticalOptions="End" />
+						</Grid>
+					</DataTemplate>
+				</BindableLayout.ItemTemplate>
+			</VerticalStackLayout>
+		</ScrollView>
+
+		<p:HighlightView Grid.Row="1" />
+		<p:StatusSideView Grid.Column="1"
+						  Grid.RowSpan="3" />
+		<p:GraphListView Grid.Row="2" />
+		<p:ToolBarView Grid.Column="2"
+					   Grid.RowSpan="3" />
+	</Grid>
+</v:BaseView>

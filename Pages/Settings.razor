@@ -1,0 +1,206 @@
+@page "/settings"
+@inject DemoConfigService Config
+@inject DemoStateService State
+@inject VirtualFileSystem Vfs
+@inject DeviceSimulationService Devices
+@implements IDisposable
+
+<PageHeader Eyebrow="CONFIGURATION SOURCE" Title="系统设置" Description="设置直接读写 VFS 中的 Setting.json 与 SettingPage.xaml，批处理和页面共享同一份配置。">
+    <Actions><button class="button secondary" @onclick="ExportSetting"><AppIcon Name="download" />导出 Setting.json</button><a class="button primary" href="orders"><AppIcon Name="orders" />返回批处理</a></Actions>
+</PageHeader>
+
+<div class="settings-layout">
+    <div class="settings-main">
+        <section class="settings-section">
+            <div class="settings-section-head"><span>01</span><div><h2>数据与存储</h2><p>控制测试结果保存和可用的数据源。</p></div></div>
+            <div class="settings-section-body">
+                <div class="option-row"><div><strong>保存合格 / 不合格结果</strong><small>IsSaveOK / IsSaveNG（从 Setting.json 读回）</small></div><div class="segmented"><button class="@(GetBool("IsSaveOK") ? "selected" : "")" @onclick='() => SetValue("IsSaveOK", !GetBool("IsSaveOK"))'>合格 @(GetBool("IsSaveOK") ? "保存" : "忽略")</button><button class="@(GetBool("IsSaveNG") ? "selected" : "")" @onclick='() => SetValue("IsSaveNG", !GetBool("IsSaveNG"))'>不合格 @(GetBool("IsSaveNG") ? "保存" : "忽略")</button></div></div>
+                <div class="option-row"><div><strong>数据格式</strong><small>由 SettingPage.xaml 中 RadioButton 的注释状态解析</small></div><div class="segmented">@foreach (var format in new[] { "MySQL", "SQLServer", "REST_API" }) { var label = format == "REST_API" ? "Web Service" : format == "SQLServer" ? "SQL Server" : format; <button class="@(Config.Current.DataFormat == format ? "selected" : "")" @onclick='() => SetDataFormat(format)'>@label</button> }</div></div>
+                @if (Config.Current.DataFormat == "MySQL")
+                {
+                    <div class="form-grid">
+                        <label class="field"><span>数据库地址</span><input value="@Nested("SvrPara", "IP")" @onchange='e => SetNested("SvrPara", "IP", e.Value?.ToString() ?? "")' /></label>
+                        <label class="field"><span>数据库名称</span><input value="@Nested("SvrPara", "Database")" @onchange='e => SetNested("SvrPara", "Database", e.Value?.ToString() ?? "")' /></label>
+                        <label class="field"><span>数据表</span><input value="@Nested("SvrPara", "Table")" @onchange='e => SetNested("SvrPara", "Table", e.Value?.ToString() ?? "")' /></label>
+                        <label class="field"><span>用户</span><input value="@Nested("SvrPara", "User")" @onchange='e => SetNested("SvrPara", "User", e.Value?.ToString() ?? "")' /></label>
+                    </div>
+                }
+                @if (Config.Current.DataFormat == "REST_API")
+                {
+                    <label class="field"><span>REST API URI</span><input value="@Nested("RestPara", "Uri")" @onchange='e => SetNested("RestPara", "Uri", e.Value?.ToString() ?? "")' /></label>
+                }
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <div class="settings-section-head"><span>02</span><div><h2>测试与启动</h2><p>工位、启动方式、连续测试和过程控制。</p></div></div>
+            <div class="settings-section-body">
+                <div class="form-grid three">
+                    <label class="field"><span>工位数量</span><input type="number" min="1" max="4" value="@Config.Current.StationNum" @onchange='e => SetValue("StationNum", Convert.ToInt32(e.Value))' /></label>
+                    <label class="field"><span>启动方式</span><select value="@Config.Current.StartMode" @onchange='e => SetStartMode(e.Value?.ToString())'><option value="Panel">前面板 Panel</option><option value="Button">遥控盒 Button</option><option value="PLC">PLC</option><option value="Barcode">条码 Barcode</option><option value="Interface">界面 Interface</option><option value="Remote">远程 Remote</option></select></label>
+                    <label class="field"><span>自动运行模式</span><select value="@GetInt("AutoRunMode")" @onchange='e => SetValue("AutoRunMode", Convert.ToInt32(e.Value))'><option value="0">单次测试</option><option value="1">连续启动</option></select></label>
+                </div>
+                <div class="toggle-grid settings-toggles">
+                    <label class="switch-row"><span><strong>自动选择测试项</strong><small>AutoSelectItem</small></span><input type="checkbox" checked='@GetBool("AutoSelectItem")' @onchange='e => SetValue("AutoSelectItem", e.Value is true)' /></label>
+                    <label class="switch-row"><span><strong>自动保存程序</strong><small>AutoSaveDoc</small></span><input type="checkbox" checked='@GetBool("AutoSaveDoc")' @onchange='e => SetValue("AutoSaveDoc", e.Value is true)' /></label>
+                    <label class="switch-row"><span><strong>启动锁</strong><small>StartLock · 同步当前模拟设备</small></span><input type="checkbox" checked='@GetBool("StartLock")' @onchange='e => SetDeviceFlag("StartLock", e.Value is true)' /></label>
+                    <label class="switch-row"><span><strong>PID 模式</strong><small>PIDMode · 同步当前模拟设备</small></span><input type="checkbox" checked='@GetBool("PIDMode")' @onchange='e => SetDeviceFlag("PIDMode", e.Value is true)' /></label>
+                    <label class="switch-row"><span><strong>PLC 输出</strong><small>PLCOutput · 同步当前模拟设备</small></span><input type="checkbox" checked='@GetBool("PLCOutput")' @onchange='e => SetDeviceFlag("PLCOutput", e.Value is true)' /></label>
+                    <label class="switch-row"><span><strong>优化补偿</strong><small>CapOptim</small></span><input type="checkbox" checked='@GetBool("CapOptim")' @onchange='e => SetValue("CapOptim", e.Value is true)' /></label>
+                </div>
+                <div class="option-row"><div><strong>界面启动入口</strong><small>由 Auto.启用/停用 软件启动.bat 修改 XAML</small></div><StatusPill Text="@(Config.Current.InterfaceStartVisible ? "已开放" : "仅超级用户")" Tone="@(Config.Current.InterfaceStartVisible ? "success" : "neutral")" /></div>
+                <div class="option-row"><div><strong>连续启动开放给普通用户</strong><small>IsAutoRunVisible = @(Config.Current.AutoRunOpen ? "true" : "IsSuperUser")</small></div><StatusPill Text="@(Config.Current.AutoRunOpen ? "已开放" : "受限")" Tone="@(Config.Current.AutoRunOpen ? "success" : "neutral")" /></div>
+                @if (!string.IsNullOrWhiteSpace(deviceSyncMessage))
+                {
+                    <div class="function-config-message" role="status">@deviceSyncMessage</div>
+                }
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <div class="settings-section-head"><span>03</span><div><h2>界面、语言与有效期</h2><p>语言资源与版权由 Script 目录中的真实 XAML 提供。</p></div></div>
+            <div class="settings-section-body">
+                <div class="form-grid three">
+                    <label class="field"><span>界面语言</span><select value="@Config.Current.Lingo" @onchange='e => SetValue("Lingo", Convert.ToInt32(e.Value))'><option value="0">简体中文</option><option value="1">English</option><option value="2">繁體中文</option><option value="3">日本語</option></select></label>
+                    <label class="field"><span>音量 @Config.Current.Volume</span><input type="range" min="0" max="10" value="@Config.Current.Volume" @onchange='e => SetValue("Volume", Convert.ToInt32(e.Value))' /></label>
+                    <label class="field"><span>有效期限</span><input type="text" value="@Config.ExpirationDate?.ToString("yyyy-MM-dd")" readonly /><small>通过 Date.更改有效期限.bat 修改</small></label>
+                </div>
+                <div class="copyright-preview"><span>当前版权 / 公司名称</span><strong>@Config.Copyright</strong><small>@Config.Current.CopyrightEn</small></div>
+                <div class="option-row"><div><strong>企业标识</strong><small>LoginPage.xaml 中 logo.png / nologo.png</small></div><StatusPill Text="@(Config.Current.EnterpriseLogo ? "显示 Logo" : "隐藏企业标识")" Tone="@(Config.Current.EnterpriseLogo ? "success" : "neutral")" /></div>
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <div class="settings-section-head"><span>04</span><div><h2>构建开关</h2><p>Directory.Build.props 的当前解析值。通过订单脚本执行切换。</p></div></div>
+            <div class="settings-section-body">
+                <div class="build-flag-grid">
+                    @foreach (var flag in BuildFlags())
+                    {
+                        <div class="build-flag @(flag.Value ? "on" : "")"><code>@flag.Key</code><strong>@(flag.Value ? "true" : "false")</strong><span class="status-led @(flag.Value ? "on" : "")"></span></div>
+                    }
+                </div>
+                <div class="platform-list"><strong>目标平台</strong>@foreach (var platform in Config.Current.Platforms) { <span>@platform</span> }</div>
+                <div class="platform-list"><strong>远程协议</strong><code>@Config.Current.RemoteProtocols</code></div>
+            </div>
+        </section>
+    </div>
+
+    <aside class="panel vfs-browser">
+        <div class="panel-heading compact"><div><span class="section-kicker">VIRTUAL FILE SYSTEM</span><h2>配置源文件</h2></div><span class="live-dot"></span></div>
+        <p class="vfs-intro">选择文件查看批处理执行后的实际内容。</p>
+        <div class="vfs-file-list">
+            @foreach (var file in importantFiles)
+            {
+                <button class="@(selectedFile == file ? "active" : "")" @onclick='() => SelectFile(file)'><AppIcon Name="folder" /><span>@file</span></button>
+            }
+        </div>
+        @if (!string.IsNullOrEmpty(fileContent))
+        {
+            <div class="vfs-file-head"><span>@selectedFile</span><button class="icon-button tiny" @onclick="DownloadFile" title="下载文件"><AppIcon Name="download" /></button></div>
+            <pre class="vfs-content">@fileContent</pre>
+        }
+    </aside>
+</div>
+
+@code {
+    private string selectedFile = DemoConfigService.PropsPath;
+    private string fileContent = "";
+    private string? deviceSyncMessage;
+    private readonly string[] importantFiles =
+    [
+        DemoConfigService.PropsPath,
+        DemoConfigService.SettingPath,
+        DemoConfigService.SettingViewPath,
+        DemoConfigService.LoginPath,
+        DemoConfigService.SettingViewModelPath,
+        DemoConfigService.RemoteServicePath,
+        DemoConfigService.LanguageRoot + "Zh-Hans.xaml",
+        DemoConfigService.LanguageRoot + "En-GB.xaml",
+        DemoConfigService.DesktopTemplatePath
+    ];
+
+    protected override void OnInitialized()
+    {
+        Config.Changed += OnChanged;
+        SelectFile(selectedFile);
+        SyncDevicesFromConfig("已将 Setting.json 中的启动控制项同步到 DEC3000 / M4010 模拟设备。");
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(() => { SelectFile(selectedFile); StateHasChanged(); });
+    private void SelectFile(string file)
+    {
+        selectedFile = file;
+        fileContent = Vfs.TryReadText(file, out var text) ? text ?? "" : "文件不存在";
+    }
+
+    private bool GetBool(string name) => Config.SettingRoot.TryGetProperty(name, out var p) && p.GetBoolean();
+    private int GetInt(string name) => Config.SettingRoot.TryGetProperty(name, out var p) && p.TryGetInt32(out var value) ? value : 0;
+    private string Nested(string section, string name) => Config.SettingRoot.TryGetProperty(section, out var s) && s.TryGetProperty(name, out var p) ? p.ToString() : "";
+    private void SetValue(string name, object value) => Config.UpdateSettingValue(name, value);
+    private void SetNested(string section, string name, object value) => Config.UpdateNestedSetting(section, name, value);
+    private void SetDataFormat(string format)
+    {
+        foreach (var (name, enumName) in new[] { ("MySQL", "MySQL"), ("SQL Server", "SQLServer"), ("Web Service", "REST_API") })
+        {
+            var enabled = format == enumName;
+            Config.SetRadioEnabled(name, enumName, enabled);
+        }
+        Config.Refresh();
+    }
+    private void SetStartMode(string? mode)
+    {
+        var name = NormalizeStartMode(mode);
+        SetValue("StartMode", DemoConfigService.StartModeValue(name));
+        SyncDevicesFromConfig($"启动方式已保存为 {name}，并同步到当前 DEC3000 / M4010 模拟设备；其他构建配置仍只写入 VFS。");
+    }
+
+    private void SetDeviceFlag(string name, bool value)
+    {
+        SetValue(name, value);
+        SyncDevicesFromConfig($"{name}={value.ToString().ToLowerInvariant()} 已写入 Setting.json，并同步到当前 DEC3000 / M4010 模拟设备。");
+    }
+
+    private void SyncDevicesFromConfig(string message)
+    {
+        var mode = (DeviceStartMode)DemoConfigService.StartModeValue(Config.Current.StartMode);
+        var startLock = GetBool("StartLock");
+        var pid = GetBool("PIDMode");
+        var plc = GetBool("PLCOutput");
+        foreach (var device in Devices.Devices)
+        {
+            device.Parameters.StartMode = mode;
+            device.Parameters.StartLock = startLock;
+            device.Parameters.PidMode = pid;
+            device.Parameters.PlcOutput = plc;
+        }
+        deviceSyncMessage = message;
+    }
+
+    private static string NormalizeStartMode(string? mode) => mode?.Trim().ToLowerInvariant() switch
+    {
+        "panel" or "1" => "Panel",
+        "button" or "2" => "Button",
+        "plc" or "4" => "PLC",
+        "barcode" or "256" => "Barcode",
+        "interface" or "512" => "Interface",
+        "remote" or "1024" => "Remote",
+        _ => "Panel"
+    };
+
+    private Dictionary<string, bool> BuildFlags() => new()
+    {
+        ["Enable_Demo"] = Config.Current.EnableDemo,
+        ["Enable_Console"] = Config.Current.EnableConsole,
+        ["Enable_Multiline"] = Config.Current.EnableMultiline,
+        ["Enable_SQLServer"] = Config.Current.EnableSqlServer,
+        ["Enable_MySQL"] = Config.Current.EnableMySql,
+        ["WebService"] = Config.Current.WebServiceEnabled,
+        ["EnterpriseLogo"] = Config.Current.EnterpriseLogo,
+        ["AutoRunOpen"] = Config.Current.AutoRunOpen
+    };
+
+    private async Task ExportSetting() => await JSInterop.DownloadTextAsync("Setting.json", Vfs.ReadAllText(DemoConfigService.SettingPath));
+    private async Task DownloadFile() => await JSInterop.DownloadTextAsync(Path.GetFileName(selectedFile), fileContent);
+
+    public void Dispose() => Config.Changed -= OnChanged;
+}

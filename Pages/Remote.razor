@@ -1,0 +1,472 @@
+@page "/remote"
+@layout MainLayout
+@inject DemoConfigService Config
+@inject DeviceSimulationService Devices
+@implements IDisposable
+
+<h1 class="task-sr-only">远程桌面与远程文件</h1>
+
+<div class="remote-deploy-page">
+    @if (desktopConnected && connectedDevice is not null)
+    {
+        <section class="remote-desktop-stage" aria-label="远程桌面预览">
+            <div class="remote-stage-toolbar">
+                <div><span class="remote-live-dot"></span><strong>@connectedDevice.Name</strong><span>@connectedDevice.Endpoint</span><small>远程画面为浏览器模拟</small></div>
+                <div>
+                    <button class="remote-stage-button" @onclick="StartRemoteTest"><AppIcon Name="play" />启动</button>
+                    <button class="remote-stage-button danger" @onclick="StopRemoteTest"><AppIcon Name="stop" />停止</button>
+                    <button class="remote-stage-button" @onclick="DisconnectDesktop">断开</button>
+                </div>
+            </div>
+            <div class="remote-android">
+                <div class="remote-appbar">
+                    <span class="remote-app-menu">☰</span>
+                    <strong>产品测试</strong>
+                    <span class="remote-app-check">✓</span>
+                    <span class="remote-app-code">产品编码</span>
+                    <span class="remote-app-search"><AppIcon Name="search" />测试档案 0</span>
+                    <span class="remote-app-user">root</span>
+                </div>
+                <div class="remote-test-body">
+                    <div class="remote-test-main">
+                        <div class="remote-test-cards">
+                            <article><header><span>1</span><b>☑</b><strong>匝间</strong><i>✎</i></header><div><small>通道:A-B<br />面积:30%<br />差积:30%</small><span>面积 --%<br />差积 --%</span></div></article>
+                            <article><header><span>2</span><b>☑</b><strong>三相匝间</strong><i>✎</i></header><div><small>通道[A-B<br />通道[A-C<br />通道[B-C</small><span>面积 --%<br />差积 --%<br />电晕 --%<br />相位 --%</span></div></article>
+                            <article><header><span>3</span><b>☑</b><strong>电阻</strong><i>✎</i></header><div><small>通道:A-B<br />下限:10mΩ<br />上限:11mΩ</small><span>电阻 --Ω</span></div></article>
+                        </div>
+                        <div class="remote-wave-row">
+                            <article class="remote-wave active"><header>匝间</header><svg viewBox="0 0 260 90" preserveAspectRatio="none"><path d="M0 18 C18 18 20 70 38 70 S58 28 76 28 S96 62 114 62 S134 35 152 35 S172 56 190 56 S210 40 228 40 S246 51 260 48" fill="none" stroke="#657786" stroke-width="1.4" /></svg><strong>A-B</strong></article>
+                            <article class="remote-wave"><header>三相匝间</header></article>
+                            @for (var i = 0; i < 4; i++)
+                            {
+                                <article class="remote-wave empty"></article>
+                            }
+                        </div>
+                    </div>
+                    <aside class="remote-test-side">
+                        <span class="remote-stop-mark">■</span><small class="remote-stop-text">停止</small>
+                        <div class="remote-station"><label><input type="radio" checked />工位-1</label><label><input type="radio" />工位-2</label></div>
+                        <div class="remote-stats"><div><i class="ok-bar"></i><strong>6</strong><span>85.7%<br />合格</span></div><div><i class="ng-bar"></i><strong>1</strong><span>14.3%<br />不合格</span></div><div class="remote-stat-icons"><span>↻</span><small>统计清零</small><span>▦</span><small>不合格统计</small></div></div>
+                        <div class="remote-standby"><strong>@(Devices.IsAnyRunning ? "测试中" : "待机")</strong><small>0.0 s</small></div>
+                        <span class="remote-start-mark">▶</span><small class="remote-start-text">启动</small>
+                    </aside>
+                </div>
+                <div class="remote-android-nav"><span>◖</span><span>◁</span><span>○</span><span>□</span><span>◖</span><span>▣</span></div>
+            </div>
+        </section>
+    }
+
+    <section class="remote-messagebar">
+        <label>向 <strong>@(messageTarget?.Name ?? "未选择设备")</strong> 发送消息</label>
+        <input @bind="messageText" @bind:event="oninput" @onkeydown="OnMessageKeyDown" placeholder="输入消息" aria-label="远程消息内容" />
+        <button @onclick="SendMessage" disabled="@(messageTarget?.Online != true)">发送</button>
+        <button @onclick="ClearMessages">清理消息</button>
+        @if (messages.Count > 0)
+        {
+            <div class="remote-message-log">
+                @foreach (var message in messages.TakeLast(4))
+                {
+                    <span>@message</span>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="remote-device-table-wrap">
+        <table class="remote-device-table">
+            <thead>
+                <tr>
+                    <th class="file-col">远程文件</th>
+                    <th class="desktop-col">远程桌面 <button class="remote-header-action" @onclick="DisconnectDesktop" disabled="@(connectedDevice is null)">断开</button></th>
+                    <th class="name-col">名称 <button class="remote-header-action" @onclick="SaveAllNames">保存</button></th>
+                    <th>设备ID</th>
+                    <th>设备信息</th>
+                    <th class="status-col">状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var device in remoteDevices)
+                {
+                    <tr class="@(selectedDevice == device ? "selected" : "")" @onclick="() => SelectDevice(device)">
+                        <td><button class="remote-row-action" @onclick:stopPropagation="true" @onclick="() => OpenFiles(device)" disabled="@(!device.Online)">查看</button></td>
+                        <td><button class="remote-row-action" @onclick:stopPropagation="true" @onclick="() => ToggleDesktop(device)" disabled="@(!device.Online)">@(connectedDevice == device ? "断开" : "连接")</button></td>
+                        <td @onclick:stopPropagation="true"><input class="remote-name-input" @bind="device.Name" @bind:event="oninput" aria-label="@($"设备 {device.Index} 名称")" /></td>
+                        <td class="remote-device-id">@device.DeviceId</td>
+                        <td class="remote-endpoint">@device.Endpoint</td>
+                        <td><span class="remote-status @(device.Online ? "online" : "offline")">@(device.Online ? "在线" : "离线")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    @if (filePanelOpen && fileDevice is not null)
+    {
+        <section class="remote-file-panel" aria-label="远程文件操作">
+            <div class="remote-file-toolbar">
+                <button @onclick="GoUpperDirectory">上层目录</button>
+                <button @onclick="DownloadSelectedFile" disabled="@(selectedFile is null || selectedFile.IsDirectory)">下载</button>
+                <label class="remote-send-file">发送文件<InputFile OnChange="SendFile" /></label>
+                <code>查看[@fileDevice.Name] @currentPath@(selectedFile is null ? "" : "/" + selectedFile.Name)</code>
+                <button class="remote-file-close" @onclick="() => filePanelOpen = false" aria-label="关闭文件面板">×</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(fileBrowserMessage))
+            {
+                <p class="remote-file-hint">@fileBrowserMessage</p>
+            }
+            <div class="remote-file-list">
+                @foreach (var file in remoteFiles)
+                {
+                    <button class="@(selectedFile == file ? "selected" : "")" @onclick="() => OnFileItemClick(file)" title="@($"{file.Name} · {file.SizeText}")">@(file.IsDirectory ? "📁 " : "")@file.Name</button>
+                }
+                @if (remoteFiles.Count == 0)
+                {
+                    <span class="remote-empty-files">当前目录没有可显示的安装包</span>
+                }
+            </div>
+            <p class="remote-file-hint">文件传输仅在浏览器内模拟；下载会生成选中文件的演示清单，不会请求真实设备。</p>
+        </section>
+    }
+
+    <details class="remote-protocol-panel">
+        <summary>远程控制协议与连接参数</summary>
+        <div>
+            <pre>@Config.Current.RemoteProtocols</pre>
+            <dl>
+                <div><dt>远程地址</dt><dd>@RemoteValue("Address", "1")</dd></div>
+                <div><dt>串口</dt><dd>@RemoteValue("RemotePort", "/dev/ttyS9")</dd></div>
+                <div><dt>波特率</dt><dd>@RemoteValue("RemoteBaudrate", "115200")</dd></div>
+                <div><dt>本地端口</dt><dd>@RemoteValue("LocalPortForCtrl", "9999")</dd></div>
+            </dl>
+        </div>
+    </details>
+</div>
+
+<div class="remote-notice-stack" aria-live="polite">
+    @foreach (var notice in notices)
+    {
+        <section class="remote-notice">
+            <div class="remote-notice-head"><span>ⓘ</span><strong>@notice.Title</strong><button @onclick="() => CloseNotice(notice)" aria-label="关闭通知">×</button></div>
+            <p>@notice.Message</p>
+            <span class="remote-notice-progress"></span>
+        </section>
+    }
+</div>
+
+@code {
+    private List<RemoteDeviceRow> remoteDevices =
+    [
+        new(0, "00155D01CB02", "", false),
+        new(1, "944664b07747ba72", "172.16.100.253", true),
+        new(2, "107B44935727", "", false),
+        new(3, "aa7c3fed932252f1", "", false),
+        new(4, "ec25845c1ce8d6e6", "", false),
+        new(5, "d784396faf586a98", "", false),
+        new(6, "c0ff2d2cd85f5a0e", "", false),
+        new(7, "286ED488C6B5", "", false)
+    ];
+    private RemoteDeviceRow? selectedDevice;
+    private RemoteDeviceRow? messageTarget;
+    private RemoteDeviceRow? connectedDevice;
+    private RemoteDeviceRow? fileDevice;
+    private bool desktopConnected;
+    private bool filePanelOpen;
+    private string messageText = "";
+    private string currentPath = DownloadPath;
+    private string? fileBrowserMessage;
+    private const string StorageRoot = "/storage/emulated/0";
+    private const string DownloadPath = StorageRoot + "/Download";
+    private const string NamesStorageKey = "magic.remote.names.v1";
+    private readonly Dictionary<int, DeviceFileBrowser> fileBrowsers = new();
+    private List<string> messages = [];
+    private List<RemoteFileItem> remoteFiles = [];
+    private RemoteFileItem? selectedFile;
+    private List<RemoteNotice> notices = [];
+    private int noticeSequence;
+
+    protected override async Task OnInitializedAsync()
+    {
+        selectedDevice = remoteDevices.FirstOrDefault(x => x.Online);
+        messageTarget = selectedDevice;
+        Devices.Changed += OnDevicesChanged;
+        await LoadSavedNamesAsync();
+    }
+
+    private async Task LoadSavedNamesAsync()
+    {
+        try
+        {
+            var json = await JSInterop.GetLocalStorageAsync(NamesStorageKey);
+            if (string.IsNullOrWhiteSpace(json)) return;
+            var names = System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, string>>(json);
+            if (names is null) return;
+            foreach (var device in remoteDevices)
+                if (names.TryGetValue(device.Index, out var name) && !string.IsNullOrWhiteSpace(name))
+                    device.Name = name.Trim();
+        }
+        catch
+        {
+            Notify("设备名称读取失败", "浏览器本地名称数据不可用，已使用默认名称；仍可重新保存。");
+        }
+    }
+
+    private async void OnDevicesChanged(object? sender, EventArgs e) => await InvokeAsync(StateHasChanged);
+
+    private void SelectDevice(RemoteDeviceRow device)
+    {
+        selectedDevice = device;
+        if (device.Online) messageTarget = device;
+    }
+
+    private void ToggleDesktop(RemoteDeviceRow device)
+    {
+        if (!device.Online) return;
+        SelectDevice(device);
+        if (connectedDevice == device && desktopConnected)
+        {
+            DisconnectDesktop();
+            return;
+        }
+        connectedDevice = device;
+        desktopConnected = true;
+        Notify($"已连接 {device.Name}", $"{device.Endpoint} · 远程桌面画面已建立（模拟）");
+    }
+
+    private void DisconnectDesktop()
+    {
+        desktopConnected = false;
+        connectedDevice = null;
+    }
+
+    private void StartRemoteTest()
+    {
+        var preflight = Devices.Devices.Select(device =>
+        {
+            var allowed = device.CanStart(DeviceStartMode.Remote, out var reason);
+            return (device.Id, Allowed: allowed, Reason: reason);
+        }).ToList();
+        var eligible = preflight.Count(x => x.Allowed);
+        var started = Devices.StartAll(DeviceStartMode.Remote);
+        var rejected = preflight.Where(x => !x.Allowed).Select(x => $"{x.Id}：{x.Reason}").ToList();
+        if (started > 0)
+        {
+            Notify("远程启动结果", $"设备服务返回成功启动 {started} 台（启动前允许启动 {eligible} 台）。{(rejected.Count > 0 ? "未启动：" + string.Join("；", rejected) : "")}");
+        }
+        else
+        {
+            Notify("远程启动被拒绝", rejected.Count == 0 ? "设备服务未启动任何模拟设备。" : string.Join("；", rejected));
+        }
+    }
+
+    private void StopRemoteTest()
+    {
+        var runningBefore = Devices.Devices.Count(device => device.IsRunning);
+        var stopped = 0;
+        foreach (var device in Devices.Devices)
+            if (device.StopTest()) stopped++;
+        if (stopped > 0)
+            Notify("远程停止结果", $"已停止 {stopped} 台正在运行的设备；操作前运行 {runningBefore} 台。");
+        else
+            Notify("远程停止", runningBefore == 0 ? "没有正在运行的设备，无需停止。" : "设备未能确认停止，请查看设备状态。");
+    }
+
+    private void OpenFiles(RemoteDeviceRow device)
+    {
+        if (!device.Online) return;
+        SelectDevice(device);
+        fileDevice = device;
+        filePanelOpen = true;
+        if (!fileBrowsers.TryGetValue(device.Index, out var browser))
+        {
+            browser = new DeviceFileBrowser();
+            fileBrowsers[device.Index] = browser;
+        }
+        LoadDirectory(browser, browser.CurrentPath);
+        Notify($"浏览 {device.Name}", currentPath);
+    }
+
+    private void LoadDirectory(DeviceFileBrowser browser, string path)
+    {
+        currentPath = NormalizeRemotePath(path);
+        browser.CurrentPath = currentPath;
+        remoteFiles = browser.GetFiles(currentPath);
+        var selectedName = browser.GetSelectedName(currentPath);
+        selectedFile = remoteFiles.FirstOrDefault(x => !x.IsDirectory && string.Equals(x.Name, selectedName, StringComparison.OrdinalIgnoreCase));
+        if (selectedFile is null && currentPath == DownloadPath && selectedName is null)
+        {
+            selectedFile = remoteFiles.FirstOrDefault(x => x.Name.StartsWith("Dycode", StringComparison.OrdinalIgnoreCase));
+            if (selectedFile is not null) browser.SetSelectedName(currentPath, selectedFile.Name);
+        }
+        fileBrowserMessage = currentPath == StorageRoot
+            ? "存储根目录：选择 Download 进入下载目录；各设备的目录和选中文件互不共享。"
+            : $"当前为 {fileDevice?.Name} 的独立文件视图。";
+    }
+
+    private void OnFileItemClick(RemoteFileItem file)
+    {
+        if (fileDevice is null || !fileBrowsers.TryGetValue(fileDevice.Index, out var browser)) return;
+        if (file.IsDirectory)
+        {
+            LoadDirectory(browser, currentPath.TrimEnd('/') + "/" + file.Name);
+            return;
+        }
+        selectedFile = file;
+        browser.SetSelectedName(currentPath, file.Name);
+    }
+
+    private void GoUpperDirectory()
+    {
+        if (fileDevice is null || !fileBrowsers.TryGetValue(fileDevice.Index, out var browser)) return;
+        if (currentPath == StorageRoot)
+        {
+            fileBrowserMessage = "已经是模拟存储根目录 /storage/emulated/0。";
+            return;
+        }
+        var slash = currentPath.LastIndexOf('/');
+        var parent = slash > 0 ? currentPath[..slash] : StorageRoot;
+        LoadDirectory(browser, parent);
+        Notify("切换目录", $"查看[{fileDevice.Name}] {currentPath}");
+    }
+
+    private static string NormalizeRemotePath(string path)
+    {
+        var parts = new List<string>();
+        foreach (var part in path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part == "..") { if (parts.Count > 0) parts.RemoveAt(parts.Count - 1); }
+            else if (part != ".") parts.Add(part);
+        }
+        return "/" + string.Join('/', parts);
+    }
+
+    private async Task DownloadSelectedFile()
+    {
+        if (selectedFile is null || selectedFile.IsDirectory || fileDevice is null) return;
+        var manifest = new
+        {
+            Device = fileDevice.Name,
+            fileDevice.DeviceId,
+            Path = $"{currentPath}/{selectedFile.Name}",
+            selectedFile.Name,
+            selectedFile.SizeText,
+            Note = "演示环境不包含 APK 二进制文件，此下载为远程文件清单。"
+        };
+        await JSInterop.DownloadTextAsync(selectedFile.Name + ".manifest.json", System.Text.Json.JsonSerializer.Serialize(manifest, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Notify("文件已缓存", $"{selectedFile.Name} 的演示清单已生成，即将启动下载。");
+    }
+
+    private async Task SendFile(InputFileChangeEventArgs args)
+    {
+        if (fileDevice is null || !fileBrowsers.TryGetValue(fileDevice.Index, out var browser)) return;
+        var file = args.File;
+        if (file.Size > 50 * 1024 * 1024)
+        {
+            Notify("发送失败", "单个演示文件不能超过 50 MB。");
+            return;
+        }
+        Notify($"正在传送文件 {file.Size / 1024}KB", $"{file.Name}，请勿进行任何操作。");
+        await Task.Delay(450);
+        var item = new RemoteFileItem(file.Name, FormatBytes(file.Size));
+        browser.AddFile(currentPath, item);
+        remoteFiles = browser.GetFiles(currentPath);
+        selectedFile = item;
+        browser.SetSelectedName(currentPath, item.Name);
+        Notify("文件已发送", $"{file.Name} 已保存到 {fileDevice.Name} 的 {currentPath} 目录（仅浏览器模拟，设备间相互隔离）。");
+    }
+
+    private void SendMessage()
+    {
+        if (messageTarget is null || !messageTarget.Online || string.IsNullOrWhiteSpace(messageText)) return;
+        var text = messageText.Trim();
+        messages.Add($"→ {messageTarget.Name}: {text}");
+        Notify($"消息已发送至 {messageTarget.Name}", text);
+        messageText = "";
+    }
+
+    private void ClearMessages()
+    {
+        messages.Clear();
+        messageText = "";
+    }
+
+    private async Task OnMessageKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") SendMessage();
+        await Task.CompletedTask;
+    }
+
+    private async Task SaveAllNames()
+    {
+        var names = remoteDevices.ToDictionary(x => x.Index, x => x.Name);
+        await JSInterop.SetLocalStorageAsync(NamesStorageKey, System.Text.Json.JsonSerializer.Serialize(names));
+        Notify("名称已保存", "远程设备名称已保存在当前浏览器。");
+    }
+
+    private string RemoteValue(string name, string fallback)
+    {
+        if (Config.SettingRoot.TryGetProperty("RemoteCtrlPara", out var remote) && remote.TryGetProperty(name, out var value)) return value.ToString();
+        return fallback;
+    }
+
+    private void Notify(string title, string message)
+    {
+        notices.Add(new RemoteNotice(++noticeSequence, title, message));
+        if (notices.Count > 3) notices.RemoveAt(0);
+    }
+
+    private void CloseNotice(RemoteNotice notice) => notices.Remove(notice);
+
+    private static string FormatBytes(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024:0.#} MB" : $"{bytes / 1024.0:0.#} KB";
+
+    public void Dispose() => Devices.Changed -= OnDevicesChanged;
+
+    private sealed class RemoteDeviceRow(int index, string deviceId, string endpoint, bool online)
+    {
+        public int Index { get; } = index;
+        public string Name { get; set; } = $"Remote_{index}";
+        public string DeviceId { get; } = deviceId;
+        public string Endpoint { get; } = endpoint;
+        public bool Online { get; } = online;
+    }
+
+    private sealed record RemoteFileItem(string Name, string SizeText, bool IsDirectory = false);
+
+    private sealed class DeviceFileBrowser
+    {
+        public string CurrentPath { get; set; } = DownloadPath;
+        private readonly Dictionary<string, List<RemoteFileItem>> directories = new(StringComparer.Ordinal)
+        {
+            [DownloadPath] =
+            [
+                new("DeployClient-v1.0.0.8.apk", "20.4 MB"),
+                new("Dycode-v1.0.0.16.apk", "21.8 MB"),
+                new("DeployClient-v1.1.0.0.apk", "22.1 MB")
+            ],
+            [StorageRoot] =
+            [
+                new("Download", "目录", true),
+                new("Pictures", "目录", true),
+                new("DCIM", "目录", true)
+            ]
+        };
+        private readonly Dictionary<string, string> selectedNames = new(StringComparer.Ordinal);
+
+        public List<RemoteFileItem> GetFiles(string path)
+            => directories.TryGetValue(path, out var files) ? files.ToList() : [];
+
+        public void AddFile(string path, RemoteFileItem file)
+        {
+            if (!directories.TryGetValue(path, out var files))
+            {
+                files = [];
+                directories[path] = files;
+            }
+            files.Insert(0, file);
+        }
+
+        public string? GetSelectedName(string path) => selectedNames.GetValueOrDefault(path);
+        public void SetSelectedName(string path, string name) => selectedNames[path] = name;
+    }
+
+    private sealed record RemoteNotice(int Id, string Title, string Message);
+}

@@ -1,0 +1,119 @@
+@page "/doc-manage"
+@inject DocumentService Docs
+@implements IDisposable
+
+<PageHeader Eyebrow="DOCUMENT FILES" Title="程序管理" Description="本地测试程序与模拟 U 盘目录 · 匹配码用于产品编码自动选择程序">
+    <Actions>
+        <button class="button danger-outline small" @onclick="DeleteSelected" disabled="@(localSelected.Count == 0)">删除</button>
+        <button class="button secondary small" @onclick="ExportSelected" disabled="@(localSelected.Count == 0)">导出</button>
+        <button class="button secondary small" @onclick="ExportAll">全部导出</button>
+        <button class="button secondary small" @onclick="ImportSelected" disabled="@(usbSelected.Count == 0)">导入</button>
+        <button class="button secondary small" @onclick="ImportAll">全部导入</button>
+        <button class="button primary small" @onclick="Refresh">刷新</button>
+    </Actions>
+</PageHeader>
+
+<div class="doc-manage-grid">
+    <section class="panel doc-file-panel">
+        <div class="doc-file-head"><h2>本地程序文件</h2><span>@Docs.Documents.Count 个程序</span></div>
+        <div class="table-scroll">
+            <table class="data-table doc-file-table">
+                <thead><tr><th class="check-col"></th><th>ID</th><th>名称</th><th>匹配码</th><th>测试项</th><th>修改时间</th></tr></thead>
+                <tbody>
+                    @foreach (var doc in Docs.Documents)
+                    {
+                        <tr class="@(localSelected.Contains(doc) ? "selected-row" : "")">
+                            <td class="check-col"><input type="checkbox" checked="@localSelected.Contains(doc)" @onchange="() => ToggleLocal(doc)" /></td>
+                            <td class="template-id">@doc.ID</td>
+                            <td><button class="doc-name-link" @onclick="() => Open(doc.Name)"><AppIcon Name="folder" /><strong>@doc.Name</strong></button></td>
+                            <td><input class="match-code" value="@doc.MatchCode" @onchange="e => SetMatch(doc, e.Value?.ToString())" placeholder="输入产品匹配码" /></td>
+                            <td>@doc.ItemCount</td>
+                            <td class="date-cell">@doc.LastWriteTime.ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="doc-file-footer"><span>已选择 @localSelected.Count 项</span><a href="doc-edit" class="text-link">打开程序编辑器 <AppIcon Name="chevron" /></a></div>
+    </section>
+
+    <section class="panel doc-file-panel usb-panel">
+        <div class="doc-file-head"><h2>U 盘程序文件</h2><span class="usb-badge">模拟磁盘</span></div>
+        <div class="usb-path"><AppIcon Name="folder" /><code>.magicSetting/USB/Doc/</code></div>
+        <div class="usb-file-list">
+            @foreach (var doc in Docs.UsbDocuments)
+            {
+                <label class="usb-file-row @(usbSelected.Contains(doc) ? "selected" : "")">
+                    <input type="checkbox" checked="@usbSelected.Contains(doc)" @onchange="() => ToggleUsb(doc)" />
+                    <AppIcon Name="folder" /><span><strong>@doc.Name</strong><small>@($"{doc.Name}.json")</small></span>
+                </label>
+            }
+            @if (Docs.UsbDocuments.Count == 0)
+            {
+                <div class="empty-state"><AppIcon Name="download" /><strong>U 盘为空</strong><span>选择本地程序并点击“导出”，即可复制到模拟 U 盘。</span></div>
+            }
+        </div>
+        <div class="doc-file-footer"><span>已选择 @usbSelected.Count 项</span><button class="text-button" @onclick="ExportAll">全部复制到 U 盘</button></div>
+    </section>
+</div>
+@if (!string.IsNullOrEmpty(notice))
+{
+    <div class="operation-toast"><AppIcon Name="check" />@notice<button @onclick="() => notice = null" aria-label="关闭提示"><AppIcon Name="close" /></button></div>
+}
+
+@code {
+    private readonly List<DocumentFileRecord> localSelected = [];
+    private readonly List<DocumentFileRecord> usbSelected = [];
+    private string? notice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Docs.InitializeAsync();
+        Docs.Changed += OnChanged;
+    }
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+    private void ToggleLocal(DocumentFileRecord doc) { if (!localSelected.Remove(doc)) localSelected.Add(doc); }
+    private void ToggleUsb(DocumentFileRecord doc) { if (!usbSelected.Remove(doc)) usbSelected.Add(doc); }
+    private void SetMatch(DocumentFileRecord doc, string? code) => Docs.SetMatchCode(doc, code);
+    private void Open(string name) => Navigation.NavigateTo("doc-edit?open=" + Uri.EscapeDataString(name));
+    [Inject] NavigationManager Navigation { get; set; } = default!;
+
+    private void Refresh()
+    {
+        Docs.RefreshDocuments();
+        usbSelected.Clear();
+    }
+    private void DeleteSelected()
+    {
+        foreach (var doc in localSelected.ToList()) Docs.DeleteDocument(doc);
+        localSelected.Clear();
+    }
+    private void ExportSelected()
+    {
+        var count = localSelected.Count;
+        Docs.Export(localSelected);
+        usbSelected.Clear();
+        usbSelected.AddRange(Docs.UsbDocuments.Where(x => localSelected.Any(d => d.Name == x.Name)));
+        notice = $"已导出 {count} 个程序到模拟 U 盘，右侧已自动选中。";
+    }
+    private void ExportAll()
+    {
+        Docs.ExportAll();
+        usbSelected.Clear();
+        notice = $"已将 {Docs.Documents.Count} 个本地程序全部复制到 U 盘。";
+    }
+    private void ImportSelected()
+    {
+        var count = usbSelected.Count;
+        Docs.Import(usbSelected);
+        localSelected.Clear();
+        usbSelected.Clear();
+        notice = $"已从 U 盘导入 {count} 个程序。";
+    }
+    private void ImportAll()
+    {
+        var count = Docs.ImportAll();
+        notice = count == 0 ? "U 盘为空，没有可导入的程序。" : $"已从 U 盘全部导入 {count} 个程序。";
+    }
+    public void Dispose() => Docs.Changed -= OnChanged;
+}

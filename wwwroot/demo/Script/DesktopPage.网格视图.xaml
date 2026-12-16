@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<v:BaseView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+			xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+			xmlns:xct="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+			xmlns:local="clr-namespace:Magic"
+			xmlns:v="clr-namespace:Magic.Views"
+			xmlns:p="clr-namespace:Magic.Views.Desktop"
+			xmlns:vm="clr-namespace:Magic.ViewModels"
+			xmlns:cnv="clr-namespace:Magic.Converters"
+			x:DataType="vm:DesktopViewModel"
+			x:Class="Magic.Views.DesktopPage"
+			BackgroundColor="{StaticResource BackgroundColor}"
+			Shell.FlyoutBehavior="{Binding CanFlyout}">
+	<ContentPage.Resources>
+		<Color x:Key="FailColor">Red</Color>
+		<Color x:Key="BorderColor">DarkSlateGray</Color>
+		<xct:IsNotNullConverter x:Key="IsNotNullConverter" />
+		<cnv:BoolToObjectConverter x:Key="IsFailToBorderConverter"
+								   TrueObject="{StaticResource FailColor}"
+								   FalseObject="{StaticResource BorderColor}" />
+	</ContentPage.Resources>
+
+	<Shell.TitleView>
+		<p:TitleBarView />
+	</Shell.TitleView>
+
+	<Grid RowSpacing="0"
+		  ColumnSpacing="0"
+		  RowDefinitions="5*,0"
+		  ColumnDefinitions="3*,*,Auto">
+		<!--测试项-->
+		<CollectionView Margin="2,5"
+						ItemsSource="{Binding HighlightItemList}">
+			<CollectionView.ItemsLayout>
+				<GridItemsLayout Span="2"
+								 Orientation="Vertical"
+								 VerticalItemSpacing="1"
+								 HorizontalItemSpacing="1" />
+			</CollectionView.ItemsLayout>
+			<CollectionView.ItemTemplate>
+				<DataTemplate x:DataType="vm:ItemViewModel">
+					<Border Padding="5"
+							Stroke="CornflowerBlue"
+							StrokeThickness="2"
+							StrokeShape="RoundRectangle 12"
+							BackgroundColor="#30FFFFFF">
+						<Grid RowSpacing="5"
+							  ColumnSpacing="0"
+							  RowDefinitions="{OnPlatform '36,128',Android='36,*'}"
+							  ColumnDefinitions="120,*">
+							<Label Text="{Binding Index}"
+								   FontSize="24"
+								   TextColor="DarkSlateGray" />
+							<CheckBox HorizontalOptions="End"
+									  IsChecked="{Binding IsVisible}"
+									  IsVisible="{Binding EnableItemOnline,Source={x:Static local:GlobalConfig.Setting},x:DataType=local:Setting}" />
+							<Label Grid.Row="0"
+								   Grid.Column="1"
+								   Text="{Binding Core.Name}"
+								   FontSize="28"
+								   TextColor="Black"
+								   HorizontalTextAlignment="Center" />
+							<Button Grid.Row="0"
+									Grid.Column="1"
+									ImageSource="edit.png"
+									VerticalOptions="Center"
+									HorizontalOptions="End"
+									BackgroundColor="Transparent"
+									Command="{Binding EditCommand}"
+									IsVisible="{Binding EditItemOnline,Source={x:Static local:GlobalConfig.Setting},x:DataType=local:Setting}" />
+							<Label Grid.Row="1"
+								   Grid.Column="0"
+								   Padding="2"
+								   TextColor="DarkSlateGray"
+								   VerticalTextAlignment="Center"
+								   Text="{Binding VisibleSetMultiline}" />
+							<Label Grid.Row="1"
+								   Grid.Column="1"
+								   Padding="5,2"
+								   FontSize="16"
+								   VerticalTextAlignment="Center"
+								   FormattedText="{Binding VisibleResultMultiline}" />
+
+							<BoxView Grid.Row="1"
+									 Grid.Column="0"
+									 Grid.ColumnSpan="2"
+									 Color="{Binding IsFail,Converter={StaticResource IsFailToBorderConverter}}"
+									 HeightRequest="2"
+									 VerticalOptions="Start"
+									 HorizontalOptions="Fill" />
+							<BoxView Grid.Row="1"
+									 Grid.Column="1"
+									 Color="{StaticResource BorderColor}"
+									 WidthRequest="1"
+									 VerticalOptions="Fill"
+									 HorizontalOptions="Start" />
+						</Grid>
+					</Border>
+				</DataTemplate>
+			</CollectionView.ItemTemplate>
+		</CollectionView>
+
+		<p:HighlightView />
+		<p:StatusSideView Grid.Column="1"
+						  Grid.RowSpan="2" />
+		<p:GraphListView Grid.Row="1" />
+		<!--<p:ToolBarView Grid.Column="2"
+					   Grid.RowSpan="2" />-->
+	</Grid>
+</v:BaseView>

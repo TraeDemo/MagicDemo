@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Project>
+	<PropertyGroup>
+		<_MagicPlatforms>android;windows10.0.19041.0</_MagicPlatforms>
+		<_MagicDotNetVersion Condition="'$(_MagicDotNetVersion)' == ''">11.0</_MagicDotNetVersion>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<Enable_Demo>false</Enable_Demo>
+		<Enable_Console>false</Enable_Console>
+		<Enable_Multiline>false</Enable_Multiline>
+		<Enable_SQLServer>false</Enable_SQLServer>
+		<Enable_MySQL>true</Enable_MySQL>
+	</PropertyGroup>
+</Project>

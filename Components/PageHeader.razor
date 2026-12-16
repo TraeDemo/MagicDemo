@@ -1,0 +1,18 @@
+<header class="page-header">
+    <div>
+        <div class="eyebrow">@Eyebrow</div>
+        <h1>@Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Description))
+        {
+            <p>@Description</p>
+        }
+    </div>
+    <div class="page-actions">@Actions</div>
+</header>
+
+@code {
+    [Parameter] public string Eyebrow { get; set; } = "MAGIC DEMO";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

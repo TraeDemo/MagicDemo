@@ -1,0 +1,113 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+			 xmlns:d="http://schemas.microsoft.com/dotnet/2021/maui/design"
+			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 xmlns:vm="clr-namespace:Magic.ViewModels"
+			 mc:Ignorable="d"
+			 x:DataType="vm:SettingViewModel"
+			 x:Class="Magic.Views.LoginPage"
+			 Shell.NavBarIsVisible="False"
+			 Shell.FlyoutBehavior="Disabled"
+			 BackgroundColor="{StaticResource BackgroundColor}">
+	<ContentPage.Resources>
+		<Style TargetType="Label">
+			<Setter Property="FontSize"
+					Value="24" />
+		</Style>
+	</ContentPage.Resources>
+	<Grid x:Name="MainPanel"
+		  RowDefinitions="120,*,Auto"
+		  ColumnDefinitions="*,Auto,*">
+		<Grid Grid.ColumnSpan="3"
+			  RowDefinitions="*,*"
+			  ColumnDefinitions="*,*"
+			  Padding="12,12">
+			<!--<Image Grid.RowSpan="2"
+				   Source="logo.png"
+				   HeightRequest="40"
+				   Aspect="AspectFit"
+				   HorizontalOptions="Start"
+				   VerticalOptions="Center" />-->
+			<Label Grid.Row="0"
+				   Grid.Column="1"
+				   VerticalTextAlignment="Center"
+				   HorizontalTextAlignment="End"
+				   Text="{Binding Version}" />
+			<Label Grid.Row="1"
+				   Grid.Column="1"
+				   FontSize="18"
+				   HorizontalTextAlignment="End"
+				   Text="{StaticResource Copyright}" />
+		</Grid>
+
+		<ScrollView Grid.Row="2"
+					Grid.Column="1">
+			<StackLayout>
+				<Label Grid.Row="1"
+					   FontSize="56"
+					   FontAttributes="Bold"
+					   Text="{StaticResource Title}" />
+				<Border Grid.Row="2"
+						Margin="0,12,0,0"
+						WidthRequest="640"
+						HorizontalOptions="Start"
+						StrokeShape="RoundRectangle 12"
+						BackgroundColor="LightSlateGray">
+					<Grid Padding="12"
+						  RowDefinitions="*,*"
+						  ColumnDefinitions="Auto,*"
+						  RowSpacing="32">
+						<Label Text="{StaticResource Username}"
+							   TextColor="MidnightBlue"
+							   VerticalTextAlignment="Center" />
+						<Picker Grid.Column="1"
+								ItemsSource="{Binding Users}"
+								SelectedIndex="{Binding UserIndex}"
+								Title="{OnPlatform Android={StaticResource Login_Username_Tip}}" />
+						<Label Grid.Row="1"
+							   Text="{StaticResource Password}"
+							   TextColor="MidnightBlue"
+							   VerticalTextAlignment="Center"
+							   HorizontalTextAlignment="Center" />
+						<Entry Grid.Row="1"
+							   Grid.Column="1"
+							   IsPassword="True"
+							   Text="{Binding Password}"
+							   Placeholder="{OnPlatform Android={StaticResource Login_Password_Tip}}"
+							   PlaceholderColor="Gray"
+							   ReturnCommand="{Binding LoginCommand}" />
+					</Grid>
+				</Border>
+
+				<Button Margin="0,24"
+						Text="{StaticResource Login}"
+						FontSize="48"
+						CornerRadius="24"
+						WidthRequest="640"
+						HorizontalOptions="Start"
+						BackgroundColor="LightSlateGray"
+						Command="{Binding LoginCommand}">
+					<FlyoutBase.ContextFlyout>
+						<MenuFlyout>
+							<MenuFlyoutItem Command="{Binding LoginCommand}">
+								<MenuFlyoutItem.KeyboardAccelerators>
+									<KeyboardAccelerator Modifiers="None"
+														 Key="Enter" />
+								</MenuFlyoutItem.KeyboardAccelerators>
+							</MenuFlyoutItem>
+						</MenuFlyout>
+					</FlyoutBase.ContextFlyout>
+				</Button>
+				<Button Text="{StaticResource Exit}"
+						FontSize="40"
+						CornerRadius="24"
+						WidthRequest="640"
+						HorizontalOptions="Start"
+						BackgroundColor="LightSlateGray"
+						IsVisible="{OnPlatform True,Android=False}"
+						Command="{Binding ExitCommand}" />
+			</StackLayout>
+		</ScrollView>
+	</Grid>
+</ContentPage>

@@ -1,0 +1,13 @@
+<div class="metric-card @Tone">
+    <div class="metric-label">@Label</div>
+    <div class="metric-value">@Value<span>@Suffix</span></div>
+    <div class="metric-foot">@Foot</div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Suffix { get; set; }
+    [Parameter] public string Foot { get; set; } = "";
+    [Parameter] public string Tone { get; set; } = "";
+}

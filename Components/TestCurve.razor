@@ -1,0 +1,69 @@
+@using System.Globalization
+<div class="test-curve">
+    <div class="curve-y-labels"><span>@MaxLabel</span><span>@MidLabel</span><span>0</span></div>
+    <svg viewBox="0 0 720 210" preserveAspectRatio="none" role="img" aria-label="测试实时曲线">
+        <defs>
+            <linearGradient id="curveFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4f8cff" stop-opacity=".28" />
+                <stop offset="100%" stop-color="#4f8cff" stop-opacity="0" />
+            </linearGradient>
+        </defs>
+        @for (var i = 0; i < 5; i++)
+        {
+            var y = 12 + i * 44;
+            <line x1="36" y1="@y" x2="710" y2="@y" class="curve-grid" />
+        }
+        @for (var i = 0; i < 7; i++)
+        {
+            var x = 36 + i * 112;
+            <line x1="@x" y1="12" x2="@x" y2="188" class="curve-grid vertical" />
+        }
+        @if (HasData)
+        {
+            <path d="@AreaPath" fill="url(#curveFill)" />
+            <path d="@LinePath" class="curve-line" />
+            <circle cx="@LastX" cy="@LastY" r="4" class="curve-dot" />
+        }
+        else
+        {
+            @((MarkupString)"<text x='374' y='105' text-anchor='middle' class='curve-empty'>启动测试后显示采样曲线</text>")
+        }
+    </svg>
+    <div class="curve-x-labels"><span>0 s</span><span>@DurationLabel</span></div>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter] public double MaxValue { get; set; } = 5;
+    [Parameter] public string Unit { get; set; } = "kV";
+    [Parameter] public double Duration { get; set; } = 5;
+
+    private static readonly Dictionary<string, object> emptyTextAttributes = new()
+    {
+        ["x"] = "374", ["y"] = "105", ["text-anchor"] = "middle", ["class"] = "curve-empty"
+    };
+    private bool HasData => Values.Count > 1;
+    private string MaxLabel => $"{MaxValue:0.##} {Unit}";
+    private string MidLabel => $"{MaxValue / 2:0.##}";
+    private string DurationLabel => $"{Duration:0.#} s";
+    private double LastX { get; set; }
+    private double LastY { get; set; }
+    private string LinePath { get; set; } = "";
+    private string AreaPath { get; set; } = "";
+
+    protected override void OnParametersSet()
+    {
+        if (!HasData) { LinePath = ""; AreaPath = ""; return; }
+        var max = Math.Max(MaxValue, Values.Max() * 1.15);
+        var points = Values.Select((v, i) =>
+        {
+            var x = 36 + 674.0 * i / Math.Max(1, Values.Count - 1);
+            var y = 188 - 176 * Math.Clamp(v / max, 0, 1);
+            return (x, y);
+        }).ToList();
+        LinePath = "M " + string.Join(" L ", points.Select(p => $"{p.x.ToString("0.0", CultureInfo.InvariantCulture)},{p.y.ToString("0.0", CultureInfo.InvariantCulture)}"));
+        AreaPath = LinePath + $" L {points[^1].x:0.0},188 L {points[0].x:0.0},188 Z";
+        LastX = points[^1].x;
+        LastY = points[^1].y;
+    }
+}

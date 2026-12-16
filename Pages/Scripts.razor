@@ -1,0 +1,236 @@
+@page "/scripts"
+@inject ScriptTemplateService Templates
+@inject ScriptCompiler Compiler
+@inject ScriptRunner Runner
+@inject DemoConfigService Config
+@inject DemoStateService State
+
+<PageHeader Eyebrow="C# SCRIPT SANDBOX" Title="脚本调试" Description="浏览器内 Roslyn 真编译 · MAUI / Magic 兼容层 · 虚拟设备执行，不访问真实硬件">
+    <Actions>
+        <span class="runtime-badge"><span class="live-dot"></span>@(referencesLoaded ? "运行时引用已就绪" : "编译器按需加载")</span>
+        <button class="button secondary" @onclick="LoadSource" disabled="@(selectedTemplate is null || busy)"><AppIcon Name="refresh" />重新载入</button>
+        <button class="button primary" @onclick="CompileAndRun" disabled="@(busy || string.IsNullOrWhiteSpace(source))">
+            @(busy ? "处理中…" : "编译并执行")<AppIcon Name="play" />
+        </button>
+    </Actions>
+</PageHeader>
+
+<div class="script-workspace">
+    <aside class="panel script-library-panel">
+        <div class="panel-heading compact"><div><span class="section-kicker">SAMPLES</span><h2>原始样例</h2></div><span class="count-badge">@templateList.Count</span></div>
+        <div class="script-library-search"><AppIcon Name="search" /><input @bind="templateSearch" @bind:event="oninput" placeholder="搜索 C# 样例" /></div>
+        <div class="template-list">
+            @foreach (var group in filteredTemplates)
+            {
+                <div class="template-group-title">@group.Key</div>
+                @foreach (var template in group)
+                {
+                    <button class="template-item @(selectedPath == template.Path ? "active" : "")" @onclick='() => SelectTemplate(template)'>
+                        <AppIcon Name="code" /><span><strong>@template.Name</strong><small>@Path.GetFileName(template.Path)</small></span>
+                    </button>
+                }
+            }
+        </div>
+        <div class="sandbox-note"><AppIcon Name="info" /><p>设备通信、文件选择和弹窗均由内存实现。重复编译会生成新的程序集，建议刷新页面释放内存。</p></div>
+    </aside>
+
+    <section class="panel editor-panel">
+        <div class="editor-tabs">
+            <div class="editor-file"><AppIcon Name="code" /><span>@(selectedTemplate?.Path ?? "Script.cs")</span></div>
+            <div class="editor-actions">
+                <button class="text-button" @onclick="FormatSample">恢复样例</button>
+                <button class="text-button" @onclick="CopySource">复制代码</button>
+            </div>
+        </div>
+        @if (loadingSource)
+        {
+            <div class="loading-block"><span class="spinner"></span>正在读取脚本源码…</div>
+        }
+        else
+        {
+            <div class="code-editor-wrap">
+                <div class="line-numbers" aria-hidden="true">@for (var i = 1; i <= source.Split('\n').Length; i++) { <span>@i</span> }</div>
+                <textarea class="code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" @bind="source" @bind:event="oninput" aria-label="C# 脚本编辑器"></textarea>
+            </div>
+        }
+        <div class="editor-statusbar"><span>C# · Roslyn 5.12</span><span>@source.Split('\n').Length 行</span><span>UTF-8</span><span>@(selectedTemplate?.Kind ?? "Item")</span></div>
+    </section>
+
+    <aside class="panel execution-panel">
+        <div class="panel-heading compact"><div><span class="section-kicker">EXECUTION</span><h2>运行结果</h2></div>@if (lastResult is not null) { <StatusPill Text="@(lastResult.Success ? "成功" : "失败")" Tone="@(lastResult.Success ? "success" : "danger")" /> }</div>
+        <div class="execution-summary">
+            <div><span>耗时</span><strong>@elapsedMs.ToString("0") ms</strong></div>
+            <div><span>诊断</span><strong>@diagnostics.Count(x => x.IsError) 错误</strong></div>
+            <div><span>输出</span><strong>@(lastResult?.Trace.Outputs.Count ?? 0) 帧</strong></div>
+        </div>
+        @if (busy)
+        {
+            <div class="compiling-state"><span class="spinner"></span><strong>@busyText</strong><small>首次编译需要下载运行时引用，请稍候。</small></div>
+        }
+        @if (lastResult?.Item is { } item)
+        {
+            <div class="result-item-card">
+                <span class="result-symbol @(item.IsFail ? "ng" : "ok")">@(item.IsFail ? "NG" : "OK")</span>
+                <div><strong>@item.Name</strong><small>@item.TypeName</small></div>
+                <code>@item.Code</code>
+            </div>
+            <div class="parameter-result-list">
+                @foreach (var parameter in item.Parameters)
+                {
+                    <div><span>@parameter.Name</span><strong class="@(parameter.IsFail == true ? "text-danger" : "")">@(parameter.Display ?? "—") <small>@parameter.Unit</small></strong><em class="@(parameter.IsFail == true ? "ng" : parameter.IsFail == false ? "ok" : "")">@(parameter.IsFail == true ? "NG" : parameter.IsFail == false ? "OK" : "—")</em></div>
+                }
+            </div>
+        }
+        @if (lastResult?.Device is not null)
+        {
+            <div class="device-run-options">
+                <label class="field"><span>信号状态</span><select @bind="signalState"><option value="@Magic.Core.StateInfo.Running">Running</option><option value="@Magic.Core.StateInfo.OK">OK</option><option value="@Magic.Core.StateInfo.NG">NG</option><option value="@Magic.Core.StateInfo.Stop">Stop</option></select></label>
+                <label class="field"><span>工位</span><input type="number" min="0" max="3" @bind="station" /></label>
+                <button class="button small secondary full" @onclick="ApplySignalState">重新调用 SetSignal</button>
+            </div>
+        }
+        <div class="diagnostic-list">
+            @foreach (var diagnostic in diagnostics.Take(30))
+            {
+                <div class="diagnostic @diagnostic.Severity.ToLowerInvariant()"><strong>@diagnostic.Id · @diagnostic.Severity</strong><span>@diagnostic.Message</span><small>@diagnostic.Location:@diagnostic.Line:@diagnostic.Column</small></div>
+            }
+            @if (lastResult?.Exception is not null)
+            {
+                <div class="diagnostic error"><strong>运行时异常</strong><span>@lastResult.Exception.Message</span><small>@lastResult.Exception.GetType().Name</small></div>
+            }
+            @if (!busy && lastResult is null)
+            {
+                <div class="empty-inline">选择样例并点击“编译并执行”。编译错误将在这里逐条显示。</div>
+            }
+        </div>
+        @if (lastResult is not null)
+        {
+            <div class="trace-tabs">
+                <button class="@(traceTab == "log" ? "active" : "")" @onclick='() => traceTab = "log"'>日志</button>
+                <button class="@(traceTab == "io" ? "active" : "")" @onclick='() => traceTab = "io"'>通信 / 输出</button>
+            </div>
+            <div class="script-trace">
+                @if (traceTab == "log")
+                {
+                    @foreach (var line in lastResult.Trace.Logs) { <pre>@line</pre> }
+                    @foreach (var dialog in lastResult.Trace.Dialogs) { <pre>DIALOG @dialog.Title / @dialog.Buttons</pre> }
+                    @if (lastResult.Trace.Logs.Count == 0 && lastResult.Trace.Dialogs.Count == 0) { <pre class="muted">暂无日志。脚本执行完成。</pre> }
+                }
+                else
+                {
+                    @foreach (var output in lastResult.Trace.Outputs) { <pre>OUT[@output.Index] @output.Hex</pre> }
+                    @foreach (var transmission in lastResult.Trace.Transmissions) { <pre>TX @Convert.ToHexString(transmission.Sent) → @transmission.ReceiveLength bytes</pre> }
+                    @foreach (var command in lastResult.Trace.ScpiCommands) { <pre>SCPI @command.Command</pre> }
+                    @if (lastResult.Trace.Outputs.Count == 0 && lastResult.Trace.Transmissions.Count == 0 && lastResult.Trace.ScpiCommands.Count == 0) { <pre class="muted">暂无设备通信。</pre> }
+                }
+            </div>
+        }
+    </aside>
+</div>
+
+@code {
+    private IReadOnlyList<ScriptTemplate> templateList = [];
+    private ScriptTemplate? selectedTemplate;
+    private string selectedPath = "Script/InputItem.cs";
+    private string source = "";
+    private string originalSource = "";
+    private string templateSearch = "";
+    private bool loadingSource;
+    private bool busy;
+    private bool referencesLoaded;
+    private string busyText = "正在编译…";
+    private long elapsedMs;
+    private IReadOnlyList<ScriptDiagnostic> diagnostics = [];
+    private ScriptRunResult? lastResult;
+    private string traceTab = "log";
+    private Magic.Core.StateInfo signalState = Magic.Core.StateInfo.OK;
+    private int station;
+
+    private IEnumerable<IGrouping<string, ScriptTemplate>> filteredTemplates => templateList
+        .Where(x => string.IsNullOrWhiteSpace(templateSearch) || x.Name.Contains(templateSearch, StringComparison.OrdinalIgnoreCase) || x.Path.Contains(templateSearch, StringComparison.OrdinalIgnoreCase))
+        .GroupBy(x => x.Group ?? "测试项");
+
+    protected override async Task OnInitializedAsync()
+    {
+        ScriptRuntime.SetTranslator(key => Config.T(key));
+        templateList = await Templates.GetTemplatesAsync();
+        selectedTemplate = templateList.FirstOrDefault(x => x.Path == selectedPath) ?? templateList.FirstOrDefault();
+        if (selectedTemplate is not null) await LoadSource();
+    }
+
+    private async Task SelectTemplate(ScriptTemplate template)
+    {
+        selectedTemplate = template;
+        selectedPath = template.Path;
+        await LoadSource();
+    }
+
+    private async Task LoadSource()
+    {
+        if (selectedTemplate is null) return;
+        loadingSource = true;
+        try
+        {
+            source = await Templates.GetSourceAsync(selectedTemplate.Path);
+            originalSource = source;
+            lastResult = null;
+            diagnostics = [];
+        }
+        finally { loadingSource = false; }
+    }
+
+    private void FormatSample() => source = originalSource;
+
+    private async Task CopySource() => await JSInterop.CopyTextAsync(source);
+
+    private async Task CompileAndRun()
+    {
+        busy = true;
+        lastResult = null;
+        diagnostics = [];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var references = await Compiler.LoadReferencesAsync();
+            referencesLoaded = references.MissingFiles.Count == 0;
+            if (references.References.Count == 0)
+            {
+                diagnostics = references.Diagnostics;
+                return;
+            }
+            busyText = "Roslyn 正在编译…";
+            StateHasChanged();
+            var kind = selectedTemplate?.Kind ?? "Item";
+            if (kind == "SetSignal" || kind == "GetSignal")
+            {
+                var state = kind == "SetSignal" ? signalState : (Magic.Core.StateInfo?)null;
+                lastResult = await Runner.CompileAndRunDeviceAsync(Compiler, source, references: references.References, state: state, station: station);
+            }
+            else if (kind == "Lcr")
+                lastResult = await Runner.CompileAndRunLcrAsync(Compiler, source, references: references.References);
+            else
+                lastResult = await Runner.CompileAndRunItemAsync(Compiler, source, references: references.References);
+            diagnostics = lastResult.Compilation.Diagnostics.Concat(references.Diagnostics)
+                .Where(x => x.Severity is "Error" or "Warning").ToList();
+        }
+        catch (Exception ex)
+        {
+            diagnostics = [new ScriptDiagnostic("DEMO", "Error", ex.Message, 0, 0, "browser")];
+        }
+        finally
+        {
+            watch.Stop();
+            elapsedMs = watch.ElapsedMilliseconds;
+            busy = false;
+        }
+    }
+
+    private void ApplySignalState()
+    {
+        if (lastResult?.Device is Magic.Core.Device device)
+        {
+            ScriptRunner.InvokeSetSignal(device, signalState, station);
+            StateHasChanged();
+        }
+    }
+}

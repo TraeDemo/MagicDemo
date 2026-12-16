@@ -1,0 +1,260 @@
+@page "/doc-edit"
+@inject DocumentService Docs
+@inject DemoStateService State
+@inject TemplateLibraryService Templates
+@inject DemoConfigService Config
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageHeader Eyebrow="TEST DOCUMENT EDITOR" Title="程序编辑" Description="@($"{State.DocName}.json · 最多 50 个测试项；参数来源于测试项模板")">
+    <Actions>
+        <button class="button secondary" @onclick="ShowNew">新建</button>
+        <button class="button secondary" @onclick="ShowOpen">打开</button>
+        <button class="button primary" @onclick="Save"><AppIcon Name="check" />保存</button>
+        <button class="button secondary" @onclick="ShowSaveAs">另存为</button>
+    </Actions>
+</PageHeader>
+
+@if (!string.IsNullOrWhiteSpace(actionMessage))
+{
+    <div class="doc-edit-notice" role="status">@actionMessage</div>
+}
+
+<div class="doc-editor">
+    <div class="doc-editor-titlebar">
+        <div><span class="section-kicker">SELECTED DOCUMENT</span><strong>@State.DocName</strong>@if (Docs.IsDirty) { <span class="dirty-dot" title="有未保存修改"></span> }</div>
+        <span>@State.Items.Count / 50 项</span>
+    </div>
+    <div class="doc-editor-grid">
+        <section class="doc-item-list">
+            <div class="doc-column-head">测试项</div>
+            <div class="doc-items-scroll">
+                @foreach (var item in State.Items)
+                {
+                    <button class="doc-item-row @(selected == item ? "selected" : "") @(!item.Enabled ? "disabled" : "")" @onclick="() => Select(item)">
+                        <span class="doc-item-index">@item.Id</span>
+                        <strong>@item.Name</strong>
+                        <small>@item.Code</small>
+                        <span class="doc-item-enable" title="@(item.Enabled ? "已启用" : "已停用")"><AppIcon Name="check" /></span>
+                    </button>
+                }
+                @if (State.Items.Count == 0)
+                {
+                    <div class="empty-state"><AppIcon Name="edit" /><strong>程序为空</strong><span>点击右侧“插入”，从模板添加第一个测试项。</span></div>
+                }
+            </div>
+        </section>
+
+        <section class="doc-parameter-editor">
+            <div class="doc-column-head">参数</div>
+            @if (selected is not null)
+            {
+                <div class="doc-item-summary">
+                    <div><span>测试项</span><strong>@selected.Name</strong></div>
+                    <label class="switch-row compact"><span><strong>启用此项</strong></span><input type="checkbox" @bind="selected.Enabled" @bind:after="Changed" /></label>
+                    <label class="switch-row compact"><span><strong>并联</strong></span><input type="checkbox" @bind="selected.IsParallel" @bind:after="Changed" /></label>
+                </div>
+                <div class="doc-parameter-scroll">
+                    @foreach (var p in selected.Parameters)
+                    {
+                        <div class="doc-param-row">
+                            <label>@p.Name<small>@p.Key</small></label>
+                            <div class="doc-param-input">
+                                @if (p.Options.Count > 0)
+                                {
+                                    <select disabled="@p.Readonly" @bind="p.SelectedIndex" @bind:after="Changed">@for (var i = 0; i < p.Options.Count; i++) { var index = i; <option value="@index">@p.Options[index]</option> }</select>
+                                }
+                                else if (p.IsBool)
+                                {
+                                    <input type="checkbox" class="maui-switch" disabled="@p.Readonly" @bind="p.BoolValue" @bind:after="Changed" />
+                                }
+                                else
+                                {
+                                    <input type="text" readonly="@p.Readonly" @bind="p.Value" @bind:after="() => ParameterChanged(p)" />
+                                }
+                            </div>
+                            <span class="doc-param-unit">@p.Unit</span>
+                        </div>
+                    }
+                    @if (selected.Parameters.Count == 0)
+                    {
+                        <div class="empty-inline">该测试项没有可编辑的设置参数。可在右侧修改名称、启停与并联状态。</div>
+                    }
+                    <div class="doc-danger-zone"><button class="button tiny ghost" @onclick="RenameItem">修改测试项显示名称</button></div>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state"><AppIcon Name="edit" /><strong>未选择测试项</strong><span>从左侧选择一项以编辑参数。</span></div>
+            }
+        </section>
+
+        <aside class="doc-edit-actions">
+            <button @onclick="ShowInsert"><AppIcon Name="template" /><span>插入</span></button>
+            <button @onclick="Copy" disabled="@(selected is null)"><AppIcon Name="copy" /><span>复制</span></button>
+            <button @onclick="Delete" disabled="@(selected is null)"><AppIcon Name="close" /><span>删除</span></button>
+            <button @onclick="() => Move(true)" disabled="@(selected is null)"><AppIcon Name="chevron" class="up" /><span>上移</span></button>
+            <button @onclick="() => Move(false)" disabled="@(selected is null)"><AppIcon Name="chevron" class="down" /><span>下移</span></button>
+        </aside>
+    </div>
+</div>
+
+@if (dialog is not null)
+{
+    <div class="modal-layer">
+        <div class="modal-backdrop" @onclick="CloseDialog"></div>
+        <section class="doc-dialog" role="dialog" aria-modal="true">
+            <div class="doc-dialog-head"><div><span class="section-kicker">@dialogKicker</span><h2>@dialogTitle</h2></div><button class="icon-button" @onclick="CloseDialog"><AppIcon Name="close" /></button></div>
+            @if (dialog == "insert")
+            {
+                <div class="insert-template-list">
+                    @foreach (var template in Templates.Items.Where(x => x.IsVisible))
+                    {
+                        <button @onclick="() => Insert(template)"><span class="template-key">@template.Key</span><strong>@template.Name</strong><small>@template.Parameters.Count(x => x.IsSet) 个设置参数</small><AppIcon Name="chevron" /></button>
+                    }
+                </div>
+            }
+            else if (dialog == "open")
+            {
+                <div class="open-doc-list">
+                    @foreach (var doc in Docs.Documents)
+                    {
+                        <button @onclick="() => OpenDocument(doc)"><AppIcon Name="folder" /><div><strong>@doc.Name</strong><small>@doc.ItemCount 项 · ID @doc.ID</small></div><AppIcon Name="chevron" /></button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="doc-dialog-body">
+                    <label class="field"><span>@(dialog == "rename-item" ? "测试项显示名称" : "程序名称")</span><input @bind="inputText" autofocus maxlength="64" /></label>
+                    @if (!string.IsNullOrWhiteSpace(error)) { <p class="form-error">@error</p> }
+                </div>
+                <div class="doc-dialog-footer"><button class="button secondary" @onclick="CloseDialog">取消</button><button class="button primary" @onclick="ConfirmText">确定</button></div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private TestDocumentItem? selected;
+    private string? dialog;
+    private string inputText = "";
+    private string? error;
+    private string dialogTitle = "";
+    private string dialogKicker = "";
+    private string? actionMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Docs.InitializeAsync();
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var openName = query["open"];
+        if (!string.IsNullOrWhiteSpace(openName) && Docs.Documents.Any(x => x.Name == openName))
+            Docs.SelectDocument(openName);
+        selected = State.Items.FirstOrDefault();
+        State.Changed += OnChanged;
+        Docs.Changed += OnChanged;
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+    private void Select(TestDocumentItem item) => selected = item;
+    private void Changed() => Docs.MarkDirty();
+
+    private void ParameterChanged(DocumentParameter p)
+    {
+        if (double.TryParse(p.Value, out var number))
+        {
+            if (p.Min is { } min && number < min) p.Value = min.ToString();
+            if (p.Max is { } max && number > max) p.Value = max.ToString();
+        }
+        if (selected is not null)
+        {
+            var time = selected.Time;
+            if (p.Key is "TestTime_Set" or "Time_Set") double.TryParse(p.Value, out time);
+            selected.Time = time;
+            if (p.Key is "CurrentUpper" or "ResUpper" or "PowerUpper" or "Upper" && double.TryParse(p.Value, out var upper)) selected.Upper = upper;
+            var voltage = selected.Parameters.FirstOrDefault(x => x.Key is "OutputVolt_Set" or "TestVolt")?.DisplayValue();
+            var limit = selected.Parameters.FirstOrDefault(x => x.Key is "CurrentUpper" or "ResUpper" or "PowerUpper" or "Upper")?.DisplayValue();
+            selected.Setting = $"{voltage} / {limit}";
+        }
+        Changed();
+    }
+
+    private void ShowInsert() { dialog = "insert"; error = null; }
+    private void Insert(TestTemplate template)
+    {
+        int? index = selected is null ? null : State.Items.IndexOf(selected) + 1;
+        selected = Docs.InsertFromTemplate(template, index);
+        actionMessage = selected is null ? "每个程序最多 50 个测试项，请先删除不需要的项目。" : $"已插入“{template.Name}”，保存后写入当前程序。";
+        dialog = null;
+    }
+    private void Copy()
+    {
+        if (selected is null || State.Items.Count >= 50) return;
+        var index = State.Items.IndexOf(selected) + 1;
+        var clone = DocumentService.CloneItem(selected);
+        State.InsertItem(clone, index);
+        selected = clone;
+        Changed();
+    }
+    private void Delete()
+    {
+        if (selected is null) return;
+        var index = State.Items.IndexOf(selected);
+        State.RemoveItem(selected);
+        selected = State.Items.ElementAtOrDefault(Math.Min(index, State.Items.Count - 1));
+        Changed();
+    }
+    private void Move(bool up)
+    {
+        if (selected is null) return;
+        State.MoveItem(selected, up);
+        Changed();
+    }
+
+    private void Save()
+    {
+        Docs.Save();
+        actionMessage = $"已保存 {State.DocName}.json。";
+        selected = State.Items.FirstOrDefault();
+    }
+
+    private void ShowNew() => ShowText("new", "新建测试程序", "NEW DOCUMENT", "");
+    private void ShowSaveAs() => ShowText("saveas", "程序另存为", "COPY DOCUMENT", State.DocName + "_副本");
+    private void RenameItem()
+    {
+        if (selected is not null) ShowText("rename-item", "修改测试项名称", "TEST ITEM", selected.Name);
+    }
+    private void ShowText(string name, string title, string kicker, string value)
+    {
+        dialog = name; dialogTitle = title; dialogKicker = kicker; inputText = value; error = null;
+    }
+    private void ShowOpen() { dialog = "open"; error = null; }
+    private void OpenDocument(DocumentFileRecord doc)
+    {
+        Docs.SelectDocument(doc.Name);
+        selected = State.Items.FirstOrDefault();
+        dialog = null;
+    }
+    private void CloseDialog() => dialog = null;
+
+    private void ConfirmText()
+    {
+        try
+        {
+            if (dialog == "new") { Docs.NewDocument(inputText); selected = null; }
+            if (dialog == "saveas") Docs.SaveAs(inputText);
+            if (dialog == "rename-item" && selected is not null && !string.IsNullOrWhiteSpace(inputText)) selected.Name = inputText.Trim();
+            Changed();
+            dialog = null;
+        }
+        catch (Exception ex) { error = ex.Message; }
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Docs.Changed -= OnChanged;
+    }
+}

@@ -1,0 +1,654 @@
+@page "/"
+@page "/orders"
+@layout MainLayout
+@inject DemoStateService State
+@inject DemoConfigService Config
+@inject ScriptLibrary Library
+@inject BatchInterpreter Interpreter
+@inject VirtualFileSystem Vfs
+@inject DeviceSimulationService Devices
+@implements IDisposable
+
+<div class="deploy-home">
+    <section class="deploy-searchbar" aria-label="订单检索">
+        <label><span>客户名称</span><input @bind="customerQuery" @bind:event="oninput" placeholder="客户名称" /></label>
+        <label><span>评审单号</span><input @bind="reviewQuery" @bind:event="oninput" placeholder="评审单号" /></label>
+        <label class="version-field"><span>版本号</span><input @bind="versionQuery" @bind:event="oninput" placeholder="0.0.3" /></label>
+        <label><span>软件名称</span><select @bind="softwareFilter"><option value="">全部</option><option>Magic.v2</option><option>Magic</option></select></label>
+        <label><span>格式</span><select @bind="formatFilter"><option value="">全部</option><option>apk</option><option>zip</option><option>exe</option></select></label>
+        <button class="deploy-search-button" @onclick="ApplySearch"><AppIcon Name="search" />检索</button>
+        <button class="deploy-install-button" @onclick="InstallSelected">安装</button>
+        <button class="deploy-config-button" @onclick="OpenFunctionConfig">配置</button>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(State.Notice))
+    {
+        <div class="function-config-message" role="status">@State.Notice</div>
+    }
+
+    <div class="deploy-list-meta">
+        <span>@FilteredOrders.Count 个版本包@(searchApplied ? $" · 第 {resultPage} 页 · 检索条件已应用" : "")</span>
+        <div><button @onclick="ResetDemo" disabled="@resetting">@(resetting ? "恢复中…" : "重置演示数据")</button><button @onclick="OpenScriptLibrary">脚本库</button></div>
+    </div>
+
+    <section class="deploy-order-table-wrap">
+        <table class="deploy-order-table">
+            <thead><tr><th class="index-col">#</th><th>客户名称</th><th>评审单号</th><th>更新时间</th><th>提交信息</th><th>操作</th></tr></thead>
+            <tbody>
+                @foreach (var order in PagedOrders)
+                {
+                    <tr class="@(selectedDeployOrder == order ? "selected" : "")" @onclick="() => selectedDeployOrder = order">
+                        <td class="index-col">@order.Index</td>
+                        <td class="customer-cell" title="@order.Customer">@ShortCustomer(order.Customer)</td>
+                        <td>@order.ReviewNo</td>
+                        <td class="time-cell">@order.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="commit-cell" title="@order.Commit">@order.Commit</td>
+                        <td class="order-actions" @onclick:stopPropagation="true">
+                            <button class="deploy-action download" @onclick="() => DownloadPackage(order)"><AppIcon Name="download" />下载</button>
+                            <button class="deploy-action configure" @onclick="() => ConfigureOrder(order)"><AppIcon Name="edit" />配置</button>
+                            <button class="deploy-action compile" @onclick="() => OpenCompiler(order)"><AppIcon Name="code" />动态编译</button>
+                        </td>
+                    </tr>
+                }
+                @if (FilteredOrders.Count == 0)
+                {
+                    <tr><td colspan="6"><div class="empty-state"><AppIcon Name="search" /><strong>未检索到匹配版本</strong><span>请调整客户、评审单号、版本或格式条件。</span><button class="button small secondary" @onclick="ClearFilters">清空条件</button></div></td></tr>
+                }
+            </tbody>
+        </table>
+    </section>
+    <footer class="deploy-table-footer">
+        <span>@(FilteredOrders.Count == 0 ? 0 : (resultPage - 1) * PageSize + 1) - @Math.Min(resultPage * PageSize, FilteredOrders.Count) 共 @FilteredOrders.Count 条</span>
+        <span class="deploy-selected-hint">@(selectedDeployOrder is null ? "点击行可选中版本包" : $"已选择 {selectedDeployOrder.Version} · {selectedDeployOrder.Customer}")</span>
+        @if (totalPages > 1)
+        {
+            <span class="deploy-pager"><button class="button tiny secondary" disabled="@(resultPage <= 1)" @onclick="() => ChangePage(-1)">上一页</button><span>@resultPage / @totalPages</span><button class="button tiny secondary" disabled="@(resultPage >= totalPages)" @onclick="() => ChangePage(1)">下一页</button></span>
+        }
+    </footer>
+</div>
+
+@if (showOrderDetail && SelectedOrder is not null)
+{
+    <section class="deploy-order-detail">
+        <div><span>当前配置订单</span><strong>@SelectedOrder.Customer · @SelectedOrder.ReviewNo · @SelectedOrder.Version</strong></div>
+        <div><span>有效期</span><strong>@Config.ExpirationDate?.ToString("yyyy-MM-dd")</strong></div>
+        <div><span>演示模式</span><strong>@(Config.Current.EnableDemo ? "启用" : "关闭")</strong></div>
+        <a href="settings">查看构建配置 →</a>
+    </section>
+}
+
+@if (ShowDrawer)
+{
+    <div class="drawer-layer" role="presentation">
+        <div class="drawer-scrim" @onclick="CloseDrawer"></div>
+        <aside class="script-drawer deploy-config-drawer" role="dialog" aria-modal="true" aria-labelledby="scriptDrawerTitle">
+            <div class="drawer-head">
+                <div><span class="section-kicker">@(functionConfig ? "ORDER FUNCTIONS" : "SCRIPT EXECUTION")</span><h2 id="scriptDrawerTitle">@(functionConfig ? "功能配置" : "批处理配置")</h2><p>@(SelectedOrder is null ? "未绑定订单，可独立执行脚本" : $"{SelectedOrder.ReviewNo} · {SelectedOrder.Version}")</p></div>
+                <div class="drawer-head-actions">
+                    <button class="text-button" @onclick="() => functionConfig = !functionConfig">@(functionConfig ? "高级脚本库" : "返回功能配置")</button>
+                    <button class="icon-button" @onclick="CloseDrawer" aria-label="关闭"><AppIcon Name="close" /></button>
+                </div>
+            </div>
+            @if (!functionConfig)
+            {
+                <div class="drawer-toolbar">
+                    <div class="search-box compact"><AppIcon Name="search" /><input @bind="scriptSearch" @bind:event="oninput" placeholder="查找脚本" /></div>
+                    <button class="text-button" @onclick="ToggleAll">@(filteredScripts.All(x => x.IsSelected) ? "取消全选" : "全选")</button>
+                </div>
+            }
+            <div class="drawer-body @(functionConfig ? "function-config-body" : "")">
+                @if (functionConfig)
+                {
+                    <div class="function-config-list">
+                        @foreach (var action in functionActions)
+                        {
+                            <div class="function-config-row">
+                                <div class="function-config-content"><span>@action.Label</span></div>
+                                <button class="function-action-button" disabled="@(runningPath == action.ScriptName)" @onclick="() => RunFunction(action.ScriptName)">
+                                    <span class="function-flag">◆</span>@(runningPath == action.ScriptName ? "执行中…" : action.Label)
+                                </button>
+                            </div>
+                        }
+
+                        @{ var protocols = FindScript("远程控制协议"); }
+                        @if (protocols is not null)
+                        {
+                            <div class="function-config-row protocol-row">
+                                <div class="function-config-content check-grid">
+                                    @foreach (var option in protocols.CheckOptions)
+                                    {
+                                        <label class="function-check"><input type="checkbox" @bind="option.IsChecked" /><span>@option.Label</span></label>
+                                    }
+                                </div>
+                                <button class="function-action-button" disabled="@(runningPath == protocols.Name)" @onclick="() => RunFunction(protocols.Name)"><span class="function-flag">◆</span>远程控制协议</button>
+                            </div>
+                        }
+
+                        @{ var expiration = FindScript("更改有效期限"); }
+                        @if (expiration is not null)
+                        {
+                            <div class="function-config-row">
+                                <div class="function-config-content"><input class="function-date-input" type="date" @bind="expiration.Date" /></div>
+                                <button class="function-action-button" disabled="@(runningPath == expiration.Name)" @onclick="() => RunFunction(expiration.Name)"><span class="function-flag">◆</span>更改有效期限</button>
+                            </div>
+                        }
+
+                        @{ var company = FindScript("更改公司名称"); }
+                        @if (company is not null)
+                        {
+                            <div class="function-config-row">
+                                <div class="function-config-content"><input class="function-company-input" @bind="company.Text" placeholder="更改公司名称" /></div>
+                                <button class="function-action-button" disabled="@(runningPath == company.Name)" @onclick="() => RunFunction(company.Name)"><span class="function-flag">◆</span>更改公司名称</button>
+                            </div>
+                        }
+
+                        @foreach (var uploadName in new[] { "更改Logo", "更改背景图" })
+                        {
+                            var upload = FindScript(uploadName);
+                            if (upload is not null)
+                            {
+                                <div class="function-config-row">
+                                    <div class="function-config-content">
+                                        <label class="function-upload-button"><AppIcon Name="upload" />图像大小 @(uploadName == "更改Logo" ? "150x40" : "1920x1980")<InputFile OnChange="e => UploadImage(upload, e)" accept="image/png" /></label>
+                                        @if (!string.IsNullOrEmpty(upload.UploadFileName)) { <span class="function-file-name">@upload.UploadFileName</span> }
+                                    </div>
+                                    <button class="function-action-button" disabled="@(runningPath == upload.Name)" @onclick="() => RunFunction(upload.Name)"><span class="function-flag">◆</span>@uploadName</button>
+                                </div>
+                            }
+                        }
+                        @if (!string.IsNullOrEmpty(functionMessage))
+                        {
+                            <div class="function-config-message">@functionMessage</div>
+                        }
+                    </div>
+                }
+                else
+                {
+                @if (loadingScripts)
+                {
+                    <div class="loading-block"><span class="spinner"></span>正在读取原始脚本…</div>
+                }
+                @foreach (var script in filteredScripts)
+                {
+                    <article class="script-card @(script.IsSelected ? "selected" : "")">
+                        <div class="script-card-head">
+                            <label class="check-control"><input type="checkbox" @bind="script.IsSelected" /><span></span></label>
+                            <button class="script-title-button" @onclick='() => script.IsExpanded = !script.IsExpanded'>
+                                <span class="script-kind kind-@script.Kind.ToString().ToLowerInvariant()">@script.Kind</span>
+                                <span><strong>@script.Name</strong><small>@script.FileName</small></span>
+                                <AppIcon Name="chevron" />
+                            </button>
+                            <button class="icon-button tiny" title="查看脚本源码" @onclick='() => ShowSource(script)'><AppIcon Name="code" /></button>
+                        </div>
+                        @if (script.IsExpanded || NeedsAlwaysVisibleInput(script))
+                        {
+                            <div class="script-params">
+                                <p>@script.Description</p>
+                                @switch (script.Kind)
+                                {
+                                    case ScriptKind.Check:
+                                        <div class="check-grid">
+                                            @foreach (var option in script.CheckOptions)
+                                            {
+                                                <label class="check-chip"><input type="checkbox" @bind="option.IsChecked" /><span>@option.Label</span></label>
+                                            }
+                                        </div>
+                                        <small class="param-hint">写入参数：@script.Arguments</small>
+                                        break;
+                                    case ScriptKind.Date:
+                                        <label class="field"><span>有效期限</span><input type="date" @bind="script.Date" /></label>
+                                        break;
+                                    case ScriptKind.Edit:
+                                        <label class="field"><span>公司 / 版权名称</span><input @bind="script.Text" placeholder="输入公司名称" /></label>
+                                        break;
+                                    case ScriptKind.Upload:
+                                        <label class="upload-zone">
+                                            <InputFile OnChange="e => UploadImage(script, e)" accept="@script.Upload.ContentType" />
+                                            <AppIcon Name="upload" />
+                                            <span>@(script.UploadFileName ?? "选择 PNG 图片")</span>
+                                            <small>@script.Upload.Label · 最大 @FormatBytes(script.Upload.Size)</small>
+                                        </label>
+                                        @if (!string.IsNullOrEmpty(script.UploadDataUrl))
+                                        {
+                                            <img class="upload-preview" src="@script.UploadDataUrl" alt="上传预览" />
+                                        }
+                                        <code class="target-path">@script.Upload.Path</code>
+                                        break;
+                                    case ScriptKind.Template:
+                                        <small class="param-hint">直接复制 XAML 模板到桌面视图目标。</small>
+                                        break;
+                                    default:
+                                        <small class="param-hint">无参数。执行原始 SET / PowerShell 替换流程。</small>
+                                        break;
+                                }
+                                <div class="script-card-actions">
+                                    <button class="button tiny secondary" disabled="@runningPath == script.Path" @onclick='() => RunOne(script)'>
+                                        @(runningPath == script.Path ? "执行中…" : "单独执行")
+                                    </button>
+                                    @if (script.LastResult is not null)
+                                    {
+                                        <span class="script-result @(script.LastSucceeded ? "ok" : "error")">@script.LastResult</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </article>
+                }
+                }
+            </div>
+            <div class="drawer-footer">
+                @if (functionConfig)
+                {
+                    <div>配置直接写入当前浏览器的演示 VFS，并同步刷新相关页面。</div>
+                    <button class="button secondary" @onclick="CloseDrawer">完成</button>
+                }
+                else
+                {
+                <div><strong>@scripts.Count(x => x.IsSelected)</strong> 个脚本已选择</div>
+                <button class="button primary" disabled="@running" @onclick="RunSelected">
+                    @(running ? "正在执行…" : "应用选中配置")@if (!running) { <AppIcon Name="play" /> }
+                </button>
+                }
+            </div>
+        </aside>
+    </div>
+}
+
+@if (sourceScript is not null)
+{
+    <div class="modal-layer">
+        <div class="modal-backdrop" @onclick='() => sourceScript = null'></div>
+        <section class="code-modal" role="dialog" aria-modal="true">
+            <div class="modal-head"><div><span class="section-kicker">ORIGINAL SCRIPT</span><h2>@sourceScript.FileName</h2></div><button class="icon-button" @onclick='() => sourceScript = null'><AppIcon Name="close" /></button></div>
+            <pre class="source-view"><code>@sourceText</code></pre>
+        </section>
+    </div>
+}
+
+@if (logs.Count > 0)
+{
+    <section class="panel execution-log">
+        <div class="panel-heading">
+            <div><span class="section-kicker">EXECUTION OUTPUT</span><h2>最近执行日志</h2></div>
+            <div><StatusPill Text="@(lastRunSuccess ? "执行成功" : "存在错误")" Tone="@(lastRunSuccess ? "success" : "danger")" /><button class="icon-button tiny" @onclick='() => logs.Clear()' aria-label="清空日志"><AppIcon Name="close" /></button></div>
+        </div>
+        <div class="log-console">
+            @foreach (var line in logs.TakeLast(80))
+            {
+                <div class="log-line @line.Level"><time>@line.Time.ToString("HH:mm:ss")</time><span class="log-level">@line.Level.ToUpperInvariant()</span><span>@line.Message</span>@if (!string.IsNullOrEmpty(line.Script)) { <small>@line.Script</small> }</div>
+            }
+        </div>
+        @if (changedFiles.Count > 0)
+        {
+            <div class="changed-files"><strong>已发布到 VFS</strong>@foreach (var file in changedFiles.Distinct()) { <code>@file</code> }</div>
+        }
+    </section>
+}
+
+@code {
+    private string customerQuery = "";
+    private string reviewQuery = "";
+    private string versionQuery = "";
+    private string softwareFilter = "";
+    private string formatFilter = "";
+    private List<DeployOrder> deployOrders = DeployOrderSeed.Create();
+    private DeployOrder? selectedDeployOrder;
+    private const int PageSize = 10;
+    private int requestedPage = 1;
+    private bool searchApplied;
+    private int totalPages => Math.Max(1, (int)Math.Ceiling(FilteredOrders.Count / (double)PageSize));
+    private int resultPage => Math.Clamp(requestedPage, 1, totalPages);
+    private int currentPage => resultPage;
+    private List<DeployOrder> PagedOrders => FilteredOrders.Skip((currentPage - 1) * PageSize).Take(PageSize).ToList();
+    private bool showOrderDetail;
+    [Inject] NavigationManager Navigation { get; set; } = default!;
+    private string scriptSearch = "";
+    private bool ShowDrawer;
+    private bool functionConfig = true;
+    private string? functionMessage;
+    private static readonly FunctionAction[] functionActions =
+    [
+        new("停用 Ainuo 标识", "停用 企业标识"),
+        new("停用 SQL Server", "停用 SQL Server"),
+        new("停用 WebService", "停用 WebService"),
+        new("停用 软件启动", "停用 软件启动"),
+        new("启用 Ainuo 标识", "启用 企业标识"),
+        new("启用 SQL Server", "启用 SQL Server"),
+        new("启用 WebService", "启用 WebService"),
+        new("启用 软件启动", "启用 软件启动")
+    ];
+    private bool loadingScripts = true;
+    private bool running;
+    private bool resetting;
+    private string? runningPath;
+    private List<ScriptParameter> scripts = [];
+    private List<BatchLogLine> logs = [];
+    private List<string> changedFiles = [];
+    private bool lastRunSuccess = true;
+    private ScriptParameter? sourceScript;
+    private string sourceText = "";
+
+    private DemoOrder? SelectedOrder => State.SelectedOrder;
+    private List<DeployOrder> FilteredOrders => deployOrders.Where(x =>
+        (string.IsNullOrWhiteSpace(customerQuery) || x.Customer.Contains(customerQuery, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(reviewQuery) || x.ReviewNo.Contains(reviewQuery, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(versionQuery) || x.Version.Contains(versionQuery, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(softwareFilter) || x.Software == softwareFilter) &&
+        (string.IsNullOrWhiteSpace(formatFilter) || x.Format == formatFilter)).ToList();
+
+    private void ApplySearch()
+    {
+        requestedPage = 1;
+        searchApplied = true;
+        State.Notice = $"检索已应用：共 {FilteredOrders.Count} 个匹配版本，已回到第 1 页。";
+        State.NotifyChanged();
+    }
+
+    private void ChangePage(int delta)
+    {
+        requestedPage = Math.Clamp(resultPage + delta, 1, totalPages);
+    }
+
+    private void ClearFilters()
+    {
+        customerQuery = reviewQuery = versionQuery = softwareFilter = formatFilter = "";
+        requestedPage = 1;
+        State.Notice = "检索条件已清空。";
+        State.NotifyChanged();
+    }
+    private static string ShortCustomer(string value) => value.Length > 18 ? value[..17] + "…" : value;
+
+    private void OpenFunctionConfig()
+    {
+        functionConfig = true;
+        functionMessage = null;
+        ShowDrawer = true;
+    }
+
+    private void OpenScriptLibrary()
+    {
+        functionConfig = false;
+        ShowDrawer = true;
+    }
+
+    private ScriptParameter? FindScript(string name) => scripts.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private async Task RunFunction(string name)
+    {
+        var script = FindScript(name);
+        if (script is null)
+        {
+            functionMessage = "脚本尚未加载完成，请稍后重试。";
+            return;
+        }
+        runningPath = script.Name;
+        try
+        {
+            var result = await Library.ExecuteAsync(script, Interpreter);
+            HandleResult(script, result);
+            functionMessage = result.Success
+                ? $"{name}：{(result.Changed ? "配置已写入并刷新相关页面" : "配置未发生变化")}"
+                : $"{name}：{result.Error ?? "执行失败"}";
+            if (result.Success) State.Notice = functionMessage;
+        }
+        catch (Exception ex)
+        {
+            functionMessage = $"{name}：{ex.Message}";
+        }
+        finally { runningPath = null; }
+    }
+
+    private void ConfigureOrder(DeployOrder order)
+    {
+        functionConfig = true;
+        functionMessage = null;
+        selectedDeployOrder = order;
+        var existing = State.Orders.FirstOrDefault(x => SameOrderVersion(x, order));
+        if (existing is null)
+        {
+            existing = new DemoOrder { Id = $"PKG-{order.Index}-{order.Version}", Customer = order.Customer, ReviewNo = order.ReviewNo, Product = order.Product, Version = order.Version, PackageName = order.PackageName, UpdatedAt = order.UpdatedAt, Status = "配置中", Platform = order.Format };
+            State.Orders.Add(existing);
+        }
+        State.SelectOrder(existing.Id);
+        State.Notice = $"已绑定 {order.ReviewNo} / {order.Version}，不同版本的脚本配置上下文相互隔离。";
+        State.NotifyChanged();
+        showOrderDetail = true;
+        ApplyRecommendation();
+        ShowDrawer = true;
+    }
+
+    private async Task DownloadPackage(DeployOrder order)
+    {
+        var manifest = new
+        {
+            order.Customer, order.ReviewNo, order.Version, order.Commit, order.Software, order.Format,
+            Package = order.PackageName,
+            Note = "此文件为演示用版本包清单，不包含真实安装包。真实部署时此操作连接 DeployServer 下载产物。",
+            GeneratedAt = DateTimeOffset.Now
+        };
+        await JSInterop.DownloadTextAsync(Path.ChangeExtension(order.PackageName, ".manifest.json"), System.Text.Json.JsonSerializer.Serialize(manifest, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private void OpenCompiler(DeployOrder order)
+    {
+        ConfigureOrder(order);
+        ShowDrawer = false;
+        Navigation.NavigateTo($"compile?order={Uri.EscapeDataString(order.ReviewNo)}&version={Uri.EscapeDataString(order.Version)}");
+    }
+
+    private void InstallSelected()
+    {
+        if (selectedDeployOrder is null)
+        {
+            State.Notice = "未选择版本包：请先点击一行，再执行安装。";
+        }
+        else if (!Devices.AllOnline)
+        {
+            var offline = string.Join("、", Devices.Devices.Where(x => !x.IsOnline).Select(x => x.Id));
+            State.Notice = $"设备未连接（离线：{offline}），无法安装 {selectedDeployOrder.ReviewNo} / {selectedDeployOrder.Version}。请先在设备页恢复连接。";
+        }
+        else
+        {
+            State.Notice = $"安装入口已校验选择与设备连接；当前为浏览器演示，不会向真实设备安装 {selectedDeployOrder.Version}。";
+        }
+        State.NotifyChanged();
+    }
+
+    private static bool SameOrderVersion(DemoOrder stateOrder, DeployOrder package)
+        => string.Equals(stateOrder.ReviewNo, package.ReviewNo, StringComparison.OrdinalIgnoreCase)
+           && string.Equals(stateOrder.Version, package.Version, StringComparison.OrdinalIgnoreCase);
+    private List<ScriptParameter> filteredScripts => scripts.Where(x => string.IsNullOrWhiteSpace(scriptSearch) || x.FileName.Contains(scriptSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        Config.Changed += OnStateChanged;
+        try { scripts = (await Library.GetScriptsAsync()).ToList(); ApplyRecommendation(); }
+        finally { loadingScripts = false; }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && State.SelectedOrder is not null) InvokeAsync(() => { ShowDrawer = true; StateHasChanged(); });
+    }
+
+    private async void OnStateChanged(object? sender, EventArgs e)
+    {
+        try { await InvokeAsync(StateHasChanged); }
+        catch (ObjectDisposedException) { /* 页面已离开，忽略排队中的设备事件。 */ }
+        catch (InvalidOperationException) { /* 渲染器正在释放，忽略组件销毁后的刷新。 */ }
+    }
+
+    private void SelectOrder(DemoOrder order)
+    {
+        State.SelectOrder(order.Id);
+        ApplyRecommendation();
+        ShowDrawer = true;
+    }
+
+    private void ApplyRecommendation()
+    {
+        if (SelectedOrder is null || scripts.Count == 0) return;
+        foreach (var script in scripts)
+        {
+            script.IsSelected = SelectedOrder.RecommendedScripts.Contains(script.FileName);
+            script.IsExpanded = script.IsSelected && script.Kind is ScriptKind.Check or ScriptKind.Date or ScriptKind.Edit or ScriptKind.Upload;
+        }
+        var edit = scripts.FirstOrDefault(x => x.Kind == ScriptKind.Edit);
+        if (edit is not null && string.IsNullOrWhiteSpace(edit.Text)) edit.Text = SelectedOrder.Customer;
+    }
+
+    private void SelectRecommended(string fileName)
+    {
+        var script = scripts.FirstOrDefault(x => x.FileName == fileName);
+        if (script is null) return;
+        script.IsSelected = true;
+        script.IsExpanded = true;
+        ShowDrawer = true;
+    }
+
+    private void CloseDrawer() => ShowDrawer = false;
+
+    private void ToggleAll()
+    {
+        var selected = !filteredScripts.All(x => x.IsSelected);
+        foreach (var script in filteredScripts) script.IsSelected = selected;
+    }
+
+    private static bool NeedsAlwaysVisibleInput(ScriptParameter script) => false;
+
+    private async Task RunOne(ScriptParameter script)
+    {
+        runningPath = script.Path;
+        try
+        {
+            var result = await Library.ExecuteAsync(script, Interpreter);
+            HandleResult(script, result);
+        }
+        catch (Exception ex)
+        {
+            HandleResult(script, new BatchExecutionResult { Success = false, Error = ex.Message, Logs = [new BatchLogLine { Level = "error", Message = ex.Message, Script = script.FileName }] });
+        }
+        finally { runningPath = null; }
+    }
+
+    private async Task RunSelected()
+    {
+        running = true;
+        logs.Clear();
+        changedFiles.Clear();
+        try
+        {
+            var selectedScripts = scripts.Where(x => x.IsSelected).ToList();
+            var failed = 0;
+            foreach (var script in selectedScripts)
+            {
+                try
+                {
+                    var result = await Library.ExecuteAsync(script, Interpreter);
+                    HandleResult(script, result, appendOnly: true);
+                    if (!result.Success) failed++;
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    HandleResult(script, new BatchExecutionResult
+                    {
+                        Success = false,
+                        Error = ex.Message,
+                        Logs = [new BatchLogLine { Level = "error", Message = ex.Message, Script = script.FileName }]
+                    }, appendOnly: true);
+                }
+            }
+            lastRunSuccess = failed == 0;
+            var executed = selectedScripts.Count;
+            if (SelectedOrder is not null && failed == 0)
+                SelectedOrder.Status = changedFiles.Count > 0 ? "配置中" : SelectedOrder.Status;
+            State.Notice = failed == 0
+                ? $"批量执行完成：{executed} 个脚本全部成功，相关页面已刷新。"
+                : $"批量执行完成：共 {executed} 个，{failed} 个失败；其余脚本已继续执行，请查看逐项结果与日志。";
+        }
+        finally { running = false; }
+    }
+
+    private void HandleResult(ScriptParameter script, BatchExecutionResult result, bool appendOnly = false)
+    {
+        if (!appendOnly)
+        {
+            logs = result.Logs.ToList();
+            changedFiles = result.ChangedFiles.ToList();
+        }
+        else
+        {
+            logs.AddRange(result.Logs);
+            changedFiles.AddRange(result.ChangedFiles);
+        }
+        lastRunSuccess = result.Success;
+        script.LastSucceeded = result.Success;
+        script.LastResult = !result.Success ? result.Error ?? "执行失败" : result.Changed ? "配置已更改" : "配置未更改";
+        StateHasChanged();
+    }
+
+    private async Task UploadImage(ScriptParameter script, InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (!string.Equals(Path.GetExtension(file.Name), ".png", StringComparison.OrdinalIgnoreCase))
+        {
+            script.LastResult = "仅支持 PNG 图片";
+            script.LastSucceeded = false;
+            return;
+        }
+        if (file.Size > script.Upload.Size)
+        {
+            script.LastResult = $"图片超过 {FormatBytes(script.Upload.Size)} 限制";
+            script.LastSucceeded = false;
+            return;
+        }
+        using var stream = file.OpenReadStream(script.Upload.Size);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+        script.UploadDataUrl = "data:" + (string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType) + ";base64," + Convert.ToBase64String(bytes);
+        script.UploadFileName = file.Name;
+        script.UploadSize = bytes.Length;
+        script.LastResult = "图片已就绪，执行后写入 VFS";
+        script.LastSucceeded = true;
+    }
+
+    private async Task ShowSource(ScriptParameter script)
+    {
+        sourceScript = script;
+        sourceText = script.Kind == ScriptKind.Template ? await Library.GetSourceAsync(script.Path) : await Library.GetSourceAsync(script.Path);
+    }
+
+    private async Task ResetDemo()
+    {
+        resetting = true;
+        try
+        {
+            await State.ResetDemoAsync();
+            logs.Clear();
+            changedFiles.Clear();
+            ApplyRecommendation();
+            State.Notice = State.LastError ?? "演示数据已恢复为初始订单上下文、默认测试程序和初始设置。";
+        }
+        catch (Exception ex)
+        {
+            State.SetError($"重置未完全完成：{ex.Message}");
+            State.Notice = State.LastError;
+        }
+        finally { resetting = false; }
+    }
+
+    private static string ShortScript(string name) => name.Replace("Auto.", "").Replace("Date.", "").Replace("Edit.", "").Replace("Upload.", "").Replace(".bat", "");
+    private static string FormatBytes(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024:0.#} MB" : $"{bytes / 1024.0:0.#} KB";
+    private static string StatusTone(string status) => status switch { "已发布" => "success", "配置中" => "blue", _ => "neutral" };
+
+    private sealed record FunctionAction(string Label, string ScriptName);
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        Config.Changed -= OnStateChanged;
+    }
+}

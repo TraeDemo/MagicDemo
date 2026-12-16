@@ -1,0 +1,98 @@
+@page "/users"
+@inject UserService UserAccounts
+@inject DemoConfigService Config
+@implements IDisposable
+
+<PageHeader Eyebrow="ACCESS & VISIBILITY" Title="用户管理" Description="用户权限直接写入 Setting.json 的 Users / Visibility 位掩码；切换当前用户可预览对应导航。">
+    <Actions>
+        <button class="button secondary" @onclick="ShowAdd">新增用户</button>
+        <button class="button danger-outline" @onclick="RemoveSelected" disabled="@(selected is null || selected.Name == "Admin")">删除</button>
+    </Actions>
+</PageHeader>
+
+<section class="panel user-panel">
+    <div class="user-current-bar">
+        <div><span class="user-avatar large">@UserAccounts.Current.Name[..1].ToUpperInvariant()</span><div><strong>当前预览：@UserAccounts.Current.Name</strong><small>@(UserAccounts.IsSuperUser ? "超级用户，拥有全部入口" : "权限修改后立即影响导航；无权限的直接地址仍可用于演示")</small></div></div>
+        <label class="field compact-field"><span>切换用户</span><select value="@UserAccounts.Users.ToList().IndexOf(UserAccounts.Current)" @onchange="e => Switch(e.Value?.ToString())"><option value="-1">root（超级用户）</option>@for (var i = 0; i < UserAccounts.Users.Count; i++) { var index = i; <option value="@index">@UserAccounts.Users[i].Name</option> }</select></label>
+    </div>
+    <div class="table-scroll">
+        <table class="user-table">
+            <thead><tr><th>名称</th><th>密码</th><th>到期时间</th><th>程序编辑</th><th>程序管理</th><th>报告</th><th>系统校准</th><th>系统设置</th><th>用户管理</th></tr></thead>
+            <tbody>
+                @foreach (var user in UserAccounts.Users)
+                {
+                    <tr class="@(selected == user ? "selected" : "") @(UserAccounts.Current == user ? "current-user" : "")" @onclick="() => selected = user">
+                        <td><div class="user-name-cell"><span class="user-avatar">@user.Name[..1].ToUpperInvariant()</span><strong>@user.Name</strong>@if (UserAccounts.Current == user) { <span class="status-pill blue">当前</span> }</div></td>
+                        <td><input type="password" class="user-input" value="@user.Password" @onclick:stopPropagation="true" @onchange="e => { user.Password = e.Value?.ToString(); UserAccounts.Save(); }" placeholder="空密码" /></td>
+                        <td><input type="date" class="user-input date" value="@user.ExpirationTime.ToString("yyyy-MM-dd")" @onclick:stopPropagation="true" @onchange="e => SetExpiration(user, e.Value?.ToString())" /></td>
+                        @foreach (var permission in permissions)
+                        {
+                            <td @onclick:stopPropagation="true"><input type="checkbox" class="maui-switch" checked="@permission.Get(user)" disabled="@user.IsSuper" @onchange="e => SetPermission(user, permission, e.Value is true)" /></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="user-footnote"><AppIcon Name="info" /><span>权限位：Running=1，DocEdit=2，DocManage=4，Report=8，Offset=16，Setting=32，Account=64。Admin 的原始值 127 表示全部功能。</span></div>
+</section>
+
+@if (adding)
+{
+    <div class="modal-layer"><div class="modal-backdrop" @onclick="() => adding = false"></div><section class="doc-dialog small"><div class="doc-dialog-head"><h2>新增用户</h2><button class="icon-button" @onclick="() => adding = false"><AppIcon Name="close" /></button></div><div class="doc-dialog-body"><label class="field"><span>用户名称</span><input @bind="newName" autofocus /></label>@if (!string.IsNullOrEmpty(error)) { <p class="form-error">@error</p> }</div><div class="doc-dialog-footer"><button class="button secondary" @onclick="() => adding = false">取消</button><button class="button primary" @onclick="Add">添加</button></div></section></div>
+}
+
+@code {
+    private DemoUser? selected;
+    private bool adding;
+    private string newName = "";
+    private string? error;
+
+    private readonly (string Name, Func<DemoUser, bool> Get, Action<DemoUser, bool> Set)[] permissions =
+    [
+        ("程序编辑", u => u.ShowDocEdit, (u, v) => u.ShowDocEdit = v),
+        ("程序管理", u => u.ShowDocManage, (u, v) => u.ShowDocManage = v),
+        ("报告", u => u.ShowReport, (u, v) => u.ShowReport = v),
+        ("校准", u => u.ShowOffset, (u, v) => u.ShowOffset = v),
+        ("设置", u => u.ShowSetting, (u, v) => u.ShowSetting = v),
+        ("用户", u => u.ShowAccount, (u, v) => u.ShowAccount = v)
+    ];
+
+    protected override void OnInitialized()
+    {
+        UserAccounts.Initialize();
+        selected = UserAccounts.Users.FirstOrDefault(x => x.Name == "Admin") ?? UserAccounts.Current;
+        UserAccounts.Changed += OnChanged;
+    }
+    private void OnChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+    private void SetPermission(DemoUser user, (string Name, Func<DemoUser, bool> Get, Action<DemoUser, bool> Set) permission, bool value)
+    {
+        permission.Set(user, value);
+        UserAccounts.Save();
+        selected = user;
+    }
+
+    private void SetExpiration(DemoUser user, string? value)
+    {
+        if (DateTime.TryParse(value, out var date)) { user.ExpirationTime = date; UserAccounts.Save(); }
+    }
+    private void Switch(string? value)
+    {
+        if (int.TryParse(value, out var index)) UserAccounts.SwitchCurrent(index);
+    }
+    private void ShowAdd() { adding = true; newName = ""; error = null; }
+    private void Add()
+    {
+        if (string.IsNullOrWhiteSpace(newName)) { error = "请输入用户名称。"; return; }
+        if (UserAccounts.Users.Any(x => x.Name == newName.Trim())) { error = "用户已存在。"; return; }
+        UserAccounts.Add(newName);
+        adding = false;
+    }
+    private void RemoveSelected()
+    {
+        if (selected is null) return;
+        UserAccounts.Remove(selected);
+        selected = UserAccounts.Current;
+    }
+    public void Dispose() => UserAccounts.Changed -= OnChanged;
+}
