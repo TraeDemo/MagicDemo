@@ -1,44 +1,46 @@
-# MagicDemo
+# Magic.Demo
 
-近景魔术与舞台幻术的演出预约站点。纯静态实现（HTML / CSS / JS），无构建步骤、无框架；展示字体从 Google Fonts 加载，被拦截时自动回退到系统宋体/衬线字体。
+基于 Magic.Admin 演进的电气安全测试平台演示工程，Blazor WebAssembly（`net11.0`）单页应用：订单批处理、虚拟仪表协议仿真、桌面测试、报告与浏览器内 C# 脚本编译全部在浏览器中运行，无需后端。
 
-## 页面结构
+## 功能
 
-- `index.html` — 单页站点：Hero、演出形式、互动选牌、观众留言、问答、预约表单
-- `assets/css/style.css` — 设计令牌（颜色 / 字体 / 间距）与全部样式，含响应式与 `prefers-reduced-motion`
-- `assets/js/main.js` — 导航吸附、滚动揭示、星空粒子、选牌交互、表单校验
-- `assets/img/favicon.svg` — 站点图标
-- `scripts/check.mjs` — 零依赖站点校验：检查必需文件、本地资源引用、`lang` / `viewport` / `title`
-- `.github/workflows/deploy.yml` — 校验后发布到 GitHub Pages
+- **订单配置**：订单评审、分页浏览、产品/程序导入、功能配置与脚本库调用、发布通知
+- **任务表 / 桌面测试**：测试程序装配、网格 / 列表 / 多行三种布局、实时采样曲线、合格率统计
+- **虚拟仪表**：DEC3000 / M4010 协议报文、自检、在线状态、参数下发与步骤回放
+- **远程控制**：多设备选择、远程桌面模拟、按设备隔离的文件面板
+- **动态编译**：浏览器内 Roslyn 脚本编译，虚拟文件系统覆盖并支持恢复原始样例
+- **程序编辑 / 管理、模板库、报告、用户、校准、设置**：完整的演示业务闭环
 
-## 本地预览
+## 本地开发
 
 ```bash
-npx serve .
-# 或
-python3 -m http.server 8080
+dotnet run --project Magic.Demo.csproj --no-launch-profile --urls http://127.0.0.1:5188
 ```
 
-直接双击 `index.html` 也可运行，交互不依赖服务器。
+需要 .NET SDK 11.0.101 或更高版本。
 
-## 校验
+## 构建与发布
 
 ```bash
-node scripts/check.mjs
+./release.sh          # 生成 dist/ 下的可分发发布包（内含解压即用静态站点 + 校验信息）
+./release.sh --serve  # 发布后本地启动静态服务器预览
 ```
 
 ## 部署
 
-推送到 `main` 会触发 `.github/workflows/deploy.yml`：
+- **GitHub Pages**：推送到 `main` 自动触发 `.github/workflows/deploy-pages.yml`，站点地址 <https://traedemo.github.io/MagicDemo/>
+- **Trae 站点**：`./deploy-trae.sh`，一键上传到已有站点并返回访问地址
+- **CI**：`.github/workflows/ci.yml` 在每次推送 / PR 时执行还原、编译与发布链路校验
 
-1. `build` 任务：检出代码 → 安装 Node 20 → 运行 `scripts/check.mjs` → 打包静态资源
-2. `deploy` 任务：通过 `actions/deploy-pages` 发布到 GitHub Pages
+## 目录
 
-首次运行需要在仓库 **Settings → Pages → Build and deployment** 中将 Source 设为 **GitHub Actions**（`configure-pages` 会尝试自动启用）。私有仓库需要所在组织套餐支持 Pages；若 Pages 不可用，工作流会跳过发布并在运行摘要中给出提示，校验与打包步骤仍会通过——启用 Pages 后，下一次推送即自动发布。
-
-## 设计说明
-
-- 深色墨底 + 暖金单一强调色，强调色只用于主行动点与关键数字，避免多处竞争
-- 展示字体与正文无衬线分层，中文衬线回退到宋体，macOS / Windows / Linux 均有稳定字形
-- 互动选牌是页面机制的一部分（把「不可解释」变成可体验的证据），不是装饰动效
-- 所有滚动揭示默认可见，JS 失效时内容不会消失
+| 路径 | 说明 |
+| --- | --- |
+| `Pages/` | 全部路由页面 |
+| `Layout/` | 统一暗色应用外壳与导航 |
+| `Core/` | 演示状态、配置、文档、用户服务 |
+| `Devices/` | 虚拟仪表与协议仿真 |
+| `Batch/` | 批处理解释器、脚本库、虚拟文件系统 |
+| `Scripting/` | 浏览器内 C# 脚本编译 |
+| `wwwroot/` | 静态资源、示例数据、`demo/ref` 脚本编译引用程序集 |
+| `.github/workflows/` | CI 与 Pages 发布流水线 |
