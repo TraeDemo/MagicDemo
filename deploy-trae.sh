@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
     --dir)     [ $# -ge 2 ] || { echo "错误：--dir 需要目录" >&2; exit 2; }; SOURCE_DIR="$2"; shift 2 ;;
     --site-id) [ $# -ge 2 ] || { echo "错误：--site-id 需要站点 ID" >&2; exit 2; }; SITE_ID="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "错误：未知参数 $1" >&2; exit 2 ;;
   esac
 done

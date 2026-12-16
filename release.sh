@@ -3,7 +3,7 @@
 # Magic.Demo 一键发布脚本
 #   ./release.sh              生成 dist/ 下可直接分发的发布包（目录 + zip）
 #   ./release.sh --serve      发布完成后在本地启动静态服务器预览
-#   ./release.sh --out DIR    指定发布目录（默认 dist/magic-demo-<时间戳>）
+#   ./release.sh --out DIR    指定发布目录（默认 dist/magic-demo-<版本>-<时间戳>）
 #
 # 环境变量：
 #   DOTNET      指定 dotnet 可执行文件（默认自动查找 / 环境变量 DOTNET_ROOT）
@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || { echo "错误：--out 需要一个目录参数" >&2; exit 2; }
       OUT_DIR="$2"; shift 2 ;;
     -h|--help)
-      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+      sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "错误：未知参数 $1" >&2; exit 2 ;;
   esac
 done
